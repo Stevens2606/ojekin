@@ -1,58 +1,254 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<div align="center">
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+# 🏍️ Ojekin
 
-## About Laravel
+**Aplikasi pemesanan ojek online berbasis web, terinspirasi dari layanan ride-hailing seperti GoRide.**
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan, lalu memantau posisi driver yang bergerak secara *real-time*. Driver menyalakan status online, menerima pesanan terdekat, dan mengantar penumpang sampai tujuan.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
+![Tests](https://img.shields.io/badge/tes-10%20lulus-0b8a4a)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+</div>
 
-## Learning Laravel
+> Proyek portofolio. Tidak berafiliasi dengan perusahaan ride-hailing mana pun.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+---
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## ✨ Fitur
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### 🧍 Penumpang
+- Daftar & login sebagai **penumpang**
+- Pilih **titik jemput** dan **tujuan** dengan klik peta, geser penanda, atau tombol **GPS**
+- Alamat otomatis dari koordinat (OpenStreetMap Nominatim)
+- **Estimasi jarak & harga** sebelum memesan (dihitung di server)
+- Pesan ojek, **batalkan** selama belum dijemput
+- Lihat data driver (nama, plat nomor, no. HP) dan **posisi driver bergerak di peta**
+- **Riwayat perjalanan** + total perjalanan & total pengeluaran
 
-## Agentic Development
+### 🏍️ Driver
+- Daftar sebagai **driver** dengan plat nomor kendaraan
+- Tombol **online / offline**
+- Mengirim **lokasi GPS tiap 5 detik**
+- Daftar **pesanan terdekat** (radius 10 km, diurutkan dari yang paling dekat)
+- **Terima pesanan** — aman walau dua driver menekan bersamaan
+- Ubah status: **jemput → selesai**
+- **Mode simulasi**: klik peta untuk menggeser posisi (untuk tes di laptop tanpa GPS)
+- **Riwayat** + total perjalanan & total pendapatan
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### 🔐 Keamanan
+- Middleware `role` → penumpang tidak bisa membuka halaman driver, dan sebaliknya
+- Harga **selalu dihitung ulang di server** (harga kiriman browser diabaikan)
+- Perubahan status memakai *conditional update* sehingga tidak bisa lompat status
+- Proteksi CSRF, password di-*hash*, *rate limit* login
+
+---
+
+## 🛠️ Teknologi
+
+| Bagian | Teknologi |
+|---|---|
+| Backend | Laravel 13 (PHP 8.3) |
+| Tampilan | Blade + CSS biasa (mobile-first) |
+| Database | SQLite (default), bisa diganti MySQL |
+| Peta | Leaflet.js + OpenStreetMap |
+| Real-time | Polling tiap 3 detik (rencana: Laravel Reverb) |
+| Tes | PHPUnit (Feature test) |
+
+---
+
+## 🚀 Cara Install
+
+**Kebutuhan:** PHP 8.3+, Composer, Git. (Node.js tidak wajib.)
 
 ```bash
-composer require laravel/boost --dev
+git clone https://github.com/<username>/ojekin.git
+cd ojekin
 
-php artisan boost:install
+composer install
+cp .env.example .env          # Windows: copy .env.example .env
+php artisan key:generate
+
+# Buat database SQLite + tabel + akun demo
+php artisan migrate --seed    # jawab "yes" bila diminta membuat database.sqlite
+
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Buka **http://localhost:8000**
 
-## Contributing
+### 👤 Akun demo
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Peran | Email | Password |
+|---|---|---|
+| Penumpang | `penumpang@demo.test` | `password` |
+| Driver | `driver@demo.test` | `password` |
 
-## Code of Conduct
+> 💡 **Tips tes di satu laptop:** buka penumpang di jendela biasa dan driver di jendela **Incognito** (atau browser lain), supaya bisa login dua akun sekaligus. Di halaman driver, nyalakan **Online** dan **Mode simulasi**, lalu klik-klik peta untuk "menyetir" motor.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Pakai MySQL
+Ubah `.env`:
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=ojekin
+DB_USERNAME=root
+DB_PASSWORD=
+```
+Lalu jalankan `php artisan migrate --seed`.
 
-## Security Vulnerabilities
+### Menjalankan tes
+```bash
+php artisan test
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+---
 
-## License
+## 🔄 Alur Sistem
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```mermaid
+sequenceDiagram
+    actor P as Penumpang
+    participant S as Server Laravel
+    actor D as Driver
+
+    D->>S: Online + kirim lokasi GPS (tiap 5 dtk)
+    P->>S: Pilih jemput & tujuan → minta estimasi
+    S-->>P: Jarak & harga (Haversine × 1,3)
+    P->>S: Pesan (status: searching)
+    loop tiap 3 detik
+        D->>S: Ambil pesanan terdekat
+    end
+    D->>S: Terima pesanan (status: accepted)
+    loop tiap 3 detik
+        P->>S: Cek status + posisi driver
+    end
+    D->>S: Penumpang dijemput (status: picked_up)
+    D->>S: Selesai (status: completed)
+```
+
+### Status pesanan
+
+```mermaid
+stateDiagram-v2
+    [*] --> searching: penumpang memesan
+    searching --> accepted: driver menerima
+    searching --> cancelled: penumpang batal
+    accepted --> cancelled: penumpang batal
+    accepted --> picked_up: driver menjemput
+    picked_up --> completed: driver menyelesaikan
+    completed --> [*]
+    cancelled --> [*]
+```
+
+### 💰 Rumus harga
+
+```
+jarak      = Haversine(jemput, tujuan) × 1,3     ← perkiraan jarak jalan
+harga      = jarak × Rp 2.500
+harga      = max(harga, Rp 10.000)               ← harga minimal
+harga      = dibulatkan ke Rp 500 terdekat
+```
+Contoh: 5,5 km × 2.500 = Rp 13.750 → **Rp 14.000**
+
+### 🛡️ Dua driver menerima bersamaan?
+
+Penerimaan pesanan memakai satu perintah SQL bersyarat:
+
+```sql
+UPDATE rides SET driver_id = ?, status = 'accepted', accepted_at = NOW()
+WHERE id = ? AND status = 'searching' AND driver_id IS NULL;
+```
+
+Database menjamin hanya **satu** driver yang berhasil (baris terubah = 1). Driver lain mendapat pesan *"pesanan sudah diambil driver lain"*.
+
+---
+
+## 🗄️ Struktur Database
+
+```mermaid
+erDiagram
+    users ||--o{ rides : "memesan (passenger_id)"
+    users ||--o{ rides : "mengantar (driver_id)"
+
+    users {
+        bigint id PK
+        string name
+        string email
+        string password
+        string role "passenger | driver"
+        string phone
+        string vehicle_plate "khusus driver"
+        boolean is_online
+        decimal lat
+        decimal lng
+        timestamp location_updated_at
+    }
+
+    rides {
+        bigint id PK
+        bigint passenger_id FK
+        bigint driver_id FK "nullable"
+        decimal pickup_lat
+        decimal pickup_lng
+        string pickup_address
+        decimal dest_lat
+        decimal dest_lng
+        string dest_address
+        decimal distance_km
+        int price
+        string status
+        timestamp accepted_at
+        timestamp picked_up_at
+        timestamp completed_at
+    }
+```
+
+---
+
+## 📁 Struktur Folder Penting
+
+```
+app/
+├── Http/Controllers/
+│   ├── AuthController.php        # daftar, login, logout
+│   ├── PassengerController.php   # estimasi, pesan, polling, batal
+│   ├── DriverController.php      # online, lokasi, pesanan terdekat, terima, status
+│   └── HistoryController.php     # riwayat + total
+├── Http/Middleware/EnsureRole.php  # middleware "role"
+├── Models/{User,Ride}.php
+└── Services/FareCalculator.php     # Haversine & tarif
+public/
+├── css/app.css
+└── js/{common,passenger,driver}.js
+resources/views/
+├── layouts/app.blade.php
+├── auth/{login,register}.blade.php
+├── passenger/dashboard.blade.php
+├── driver/dashboard.blade.php
+└── history/index.blade.php
+tests/Feature/OjekinTest.php
+```
+
+---
+
+## 🗺️ Rencana Pengembangan
+
+- [ ] **Laravel Reverb** (WebSocket) menggantikan polling, agar update lebih instan & hemat server
+- [ ] **OjekinFood** — pesan makanan dari restoran terdekat
+- [ ] **OjekinSend** — kirim paket/barang
+- [ ] **Pembayaran** — dompet digital / payment gateway (mis. Midtrans), selain tunai
+- [ ] Rute jalan sebenarnya (OSRM) menggantikan jarak garis lurus
+- [ ] Rating & ulasan driver
+- [ ] Notifikasi push & PWA (bisa di-*install* di HP)
+- [ ] Panel admin (verifikasi driver, laporan)
+
+---
+
+## 📄 Lisensi
+
+MIT — bebas dipakai untuk belajar.
