@@ -65,7 +65,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 **Kebutuhan:** PHP 8.3+, Composer, Git. (Node.js tidak wajib.)
 
 ```bash
-git clone https://github.com/<username>/ojekin.git
+git clone https://github.com/Stevens2606/ojekin.git
 cd ojekin
 
 composer install
