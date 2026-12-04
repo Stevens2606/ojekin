@@ -58,5 +58,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/passenger.js') }}?v=1"></script>
+<script src="{{ asset('js/passenger.js') }}?v=2"></script>
 @endpush

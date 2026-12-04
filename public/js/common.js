@@ -59,7 +59,7 @@ window.Ojekin = (function () {
         pickup: () => L.divIcon({ className: '', html: '<div class="pin pickup"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }),
         dest: () => L.divIcon({ className: '', html: '<div class="pin dest"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }),
         bike: (offline = false) => L.divIcon({
-            className: 'driver-moving',
+            className: '',
             html: `<div class="bike ${offline ? 'offline' : ''}">🏍️</div>`,
             iconSize: [36, 36], iconAnchor: [18, 18],
         }),
@@ -83,5 +83,28 @@ window.Ojekin = (function () {
         }
     }
 
-    return { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode };
+    /** Geser marker pelan-pelan ke posisi baru (supaya terlihat "berjalan"). */
+    function moveMarker(marker, lat, lng, ms = 1000) {
+        const from = marker.getLatLng();
+        if (marker._anim) cancelAnimationFrame(marker._anim);
+        const start = performance.now();
+        const step = (now) => {
+            const t = Math.min(1, (now - start) / ms);
+            marker.setLatLng([from.lat + (lat - from.lat) * t, from.lng + (lng - from.lng) * t]);
+            if (t < 1) marker._anim = requestAnimationFrame(step);
+        };
+        marker._anim = requestAnimationFrame(step);
+    }
+
+    /** Padding untuk fitBounds supaya titik tidak tertutup panel (.sheet). */
+    function fitOptions() {
+        const sheet = document.querySelector('.sheet');
+        const h = sheet ? sheet.offsetHeight : 0;
+        const w = sheet ? sheet.offsetWidth : 0;
+        return window.innerWidth >= 820
+            ? { paddingTopLeft: [w + 50, 50], paddingBottomRight: [50, 50], maxZoom: 16 }
+            : { paddingTopLeft: [30, 50], paddingBottomRight: [30, h + 30], maxZoom: 16 };
+    }
+
+    return { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions };
 })();
