@@ -53,5 +53,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/driver.js') }}?v=1"></script>
+<script src="{{ asset('js/driver.js') }}?v=2"></script>
 @endpush

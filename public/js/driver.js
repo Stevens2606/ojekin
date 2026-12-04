@@ -1,6 +1,6 @@
 /* Halaman driver: online/offline, kirim GPS, lihat & terima pesanan, ubah status. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, fitOptions } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER;
     const POLL_MS = 3000;       // ambil daftar pesanan
     const LOCATION_MS = 5000;   // kirim lokasi GPS
@@ -203,7 +203,7 @@
         if (fit) {
             const pts = [[ride.pickup.lat, ride.pickup.lng], [ride.dest.lat, ride.dest.lng]];
             if (state.pos) pts.push([state.pos.lat, state.pos.lng]);
-            map.fitBounds(pts, { padding: [60, 60], maxZoom: 16 });
+            map.fitBounds(pts, fitOptions());
         }
 
         renderActive(ride);

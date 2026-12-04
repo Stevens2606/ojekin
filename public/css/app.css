@@ -275,4 +275,3 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
     box-shadow: 0 2px 8px rgba(0,0,0,.3);
 }
 .bike.offline { border-color: #9aa39f; filter: grayscale(1); }
-.leaflet-marker-icon.driver-moving { transition: transform 1s linear; }

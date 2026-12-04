@@ -1,6 +1,6 @@
 /* Halaman penumpang: pilih titik di peta, lihat harga, pesan, pantau driver. */
 (function () {
-    const { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions } = window.Ojekin;
     const cfg = window.OJEKIN_PASSENGER;
     const POLL_MS = 3000;
 
@@ -80,7 +80,7 @@
         const pts = [state.pickup, state.dest].filter(Boolean).map(p => [p.lat, p.lng]);
         if (state.ride && state.ride.driver && state.ride.driver.lat) pts.push([state.ride.driver.lat, state.ride.driver.lng]);
         if (pts.length === 1) map.setView(pts[0], Math.max(map.getZoom(), 15));
-        else if (pts.length > 1) map.fitBounds(pts, { padding: [60, 60], maxZoom: 16 });
+        else if (pts.length > 1) map.fitBounds(pts, fitOptions());
     }
 
     // ---------- GPS ----------
@@ -183,7 +183,7 @@
             return;
         }
         if (state.markers.driver) {
-            state.markers.driver.setLatLng([d.lat, d.lng]); // CSS transition membuatnya bergerak halus
+            moveMarker(state.markers.driver, d.lat, d.lng); // bergerak halus ke posisi baru
         } else {
             state.markers.driver = L.marker([d.lat, d.lng], { icon: icons.bike(), zIndexOffset: 1000 })
                 .bindTooltip(escapeHtml(d.name)).addTo(map);
