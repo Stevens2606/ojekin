@@ -16,16 +16,25 @@
         <h2>Mau ke mana, {{ explode(' ', auth()->user()->name)[0] }}?</h2>
 
         <div class="points">
-            <button type="button" class="point active" data-target="pickup">
+            <div class="point active" data-target="pickup">
                 <span class="dot pickup"></span>
-                <span class="txt"><small>Titik jemput</small><span id="pickup-text">Klik peta atau pakai GPS</span></span>
-            </button>
-            <button type="button" class="point" data-target="dest">
+                <label class="txt">
+                    <small>Titik jemput</small>
+                    <input type="text" id="pickup-text" class="point-input" data-target="pickup"
+                           placeholder="Ketik alamat, klik peta, atau pakai GPS" autocomplete="off">
+                </label>
+            </div>
+            <div class="point" data-target="dest">
                 <span class="dot dest"></span>
-                <span class="txt"><small>Tujuan</small><span id="dest-text">Klik peta untuk memilih</span></span>
-            </button>
+                <label class="txt">
+                    <small>Tujuan</small>
+                    <input type="text" id="dest-text" class="point-input" data-target="dest"
+                           placeholder="Ketik alamat tujuan atau klik peta" autocomplete="off">
+                </label>
+            </div>
+            <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
         </div>
-        <p class="hint" id="hint">Pilih kotak di atas, lalu klik peta untuk menaruh titiknya.</p>
+        <p class="hint" id="hint">Ketik alamat lalu pilih dari daftar, atau klik peta untuk menaruh titik.</p>
 
         <div class="quote" id="quote" hidden>
             <div>
@@ -58,5 +67,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/passenger.js') }}?v=2"></script>
+<script src="{{ asset('js/passenger.js') }}?v=3"></script>
 @endpush

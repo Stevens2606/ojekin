@@ -169,9 +169,30 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 .point .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
 .dot.pickup { background: var(--green); }
 .dot.dest { background: var(--red); }
-.point .txt { display: flex; flex-direction: column; min-width: 0; }
+.point .txt { display: flex; flex-direction: column; min-width: 0; flex: 1; cursor: text; }
 .point .txt small { color: var(--muted); font-size: .78rem; }
-.point .txt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.point-input {
+    width: 100%; border: 0; padding: 2px 0; background: transparent;
+    font: inherit; color: var(--ink); outline: none; text-overflow: ellipsis;
+}
+.point-input::placeholder { color: #9aa39f; }
+
+/* Daftar saran alamat */
+.points { position: relative; }
+.suggestions {
+    list-style: none; margin: 0; padding: 4px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--white);
+    box-shadow: var(--shadow); max-height: 260px; overflow-y: auto;
+}
+.suggestions li {
+    padding: 9px 10px; border-radius: 8px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 1px;
+}
+.suggestions li:hover, .suggestions li.active { background: var(--green-soft); }
+.suggestions li b { font-weight: 600; font-size: .95rem; }
+.suggestions li small { color: var(--muted); font-size: .8rem; }
+.suggestions li.info { cursor: default; color: var(--muted); font-size: .9rem; }
+.suggestions li.info:hover { background: none; }
 .hint { font-size: .85rem; color: var(--muted); margin: 0 0 10px; }
 
 .quote {
