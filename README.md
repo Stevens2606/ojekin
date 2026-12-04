@@ -22,7 +22,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 
 ### 🧍 Penumpang
 - Daftar & login sebagai **penumpang**
-- Pilih **titik jemput** dan **tujuan** dengan klik peta, geser penanda, atau tombol **GPS**
+- Pilih **titik jemput** dan **tujuan** dengan **mengetik alamat** (saran otomatis), klik peta, geser penanda, atau tombol **GPS**
 - Alamat otomatis dari koordinat (OpenStreetMap Nominatim)
 - **Estimasi jarak & harga** sebelum memesan (dihitung di server)
 - Pesan ojek, **batalkan** selama belum dijemput

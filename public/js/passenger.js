@@ -18,27 +18,29 @@
     };
 
     // ---------- Pilih titik ----------
-    document.querySelectorAll('.point').forEach(btn => {
-        btn.addEventListener('click', () => setTarget(btn.dataset.target));
+    document.querySelectorAll('.point').forEach(box => {
+        box.addEventListener('click', () => setTarget(box.dataset.target));
     });
 
     function setTarget(t) {
         state.target = t;
         document.querySelectorAll('.point').forEach(b => b.classList.toggle('active', b.dataset.target === t));
         $('hint').textContent = t === 'pickup'
-            ? 'Klik peta untuk menaruh titik jemput (atau tekan "Lokasi saya").'
-            : 'Klik peta untuk menaruh titik tujuan.';
+            ? 'Ketik alamat jemput, klik peta, atau tekan "Lokasi saya".'
+            : 'Ketik alamat tujuan lalu pilih dari daftar, atau klik peta.';
     }
 
     map.on('click', (e) => {
         if (state.ride) return; // sedang ada pesanan: peta hanya untuk dilihat
+        hideSuggestions();
         setPoint(state.target, e.latlng.lat, e.latlng.lng);
     });
 
-    async function setPoint(type, lat, lng) {
-        state[type] = { lat, lng, address: null };
+    /** Taruh titik. Kalau alamat sudah diketahui (dari pencarian), tidak perlu cari alamat lagi. */
+    async function setPoint(type, lat, lng, knownAddress = null) {
+        state[type] = { lat, lng, address: knownAddress };
         placeMarker(type, lat, lng);
-        $(type + '-text').textContent = 'Mencari alamat…';
+        $(type + '-text').value = knownAddress || 'Mencari alamat…';
 
         // Otomatis pindah ke kotak berikutnya
         if (type === 'pickup' && !state.dest) setTarget('dest');
@@ -47,11 +49,151 @@
         fitPoints();
         requestQuote();
 
+        if (knownAddress) return;
         const address = await reverseGeocode(lat, lng);
         if (state[type] && state[type].lat === lat && state[type].lng === lng) {
             state[type].address = address;
-            $(type + '-text').textContent = address;
+            $(type + '-text').value = address;
         }
+    }
+
+    // ---------- Ketik alamat (saran otomatis) ----------
+    const search = { timer: null, seq: 0, type: null, results: [], index: -1 };
+
+    document.querySelectorAll('.point-input').forEach(input => {
+        const type = input.dataset.target;
+
+        input.addEventListener('focus', () => {
+            setTarget(type);
+            input.select();
+        });
+
+        input.addEventListener('input', () => {
+            clearTimeout(search.timer);
+            const q = input.value.trim();
+            if (q.length < 3) { hideSuggestions(); return; }
+            search.timer = setTimeout(() => runSearch(type, q), 350); // tunggu user berhenti mengetik
+        });
+
+        input.addEventListener('keydown', (e) => {
+            const box = $('suggestions');
+            if (box.hidden || !search.results.length) {
+                if (e.key === 'Enter') { e.preventDefault(); runSearch(type, input.value.trim()); }
+                return;
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const n = search.results.length;
+                search.index = (search.index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+                highlight();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                choose(search.index >= 0 ? search.index : 0);
+            } else if (e.key === 'Escape') {
+                hideSuggestions();
+            }
+        });
+
+        // Kalau kolom ditinggal tanpa memilih, kembalikan teks alamat yang sudah dipilih
+        input.addEventListener('blur', () => {
+            setTimeout(() => {
+                if (document.activeElement && document.activeElement.classList.contains('point-input')) return;
+                hideSuggestions();
+                input.value = state[type] ? (state[type].address || '') : '';
+            }, 200);
+        });
+    });
+
+    async function runSearch(type, q) {
+        if (q.length < 3) return;
+        const seq = ++search.seq;
+        search.type = type;
+        showSuggestionInfo('Mencari…');
+        try {
+            const results = await geocode(q);
+            if (seq !== search.seq) return; // ada ketikan yang lebih baru
+            search.results = results;
+            search.index = -1;
+            renderSuggestions();
+        } catch (e) {
+            if (seq === search.seq) showSuggestionInfo('Pencarian gagal. Coba lagi atau klik peta.');
+        }
+    }
+
+    /**
+     * Cari alamat dengan Photon (data OpenStreetMap), dibatasi Indonesia
+     * dan diprioritaskan yang dekat dengan tengah peta.
+     */
+    async function geocode(q) {
+        const c = map.getCenter();
+        const url = 'https://photon.komoot.io/api/?' + new URLSearchParams({
+            q, limit: 6, lat: c.lat.toFixed(4), lon: c.lng.toFixed(4), bbox: '94.5,-11.5,141.5,6.5',
+        });
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('search failed');
+        const data = await res.json();
+        return (data.features || []).map(f => {
+            const p = f.properties || {};
+            const street = [p.street, p.housenumber].filter(Boolean).join(' ');
+            const title = p.name || street || p.district || p.city || 'Lokasi';
+            const detail = [p.name && street ? street : null, p.district, p.city || p.county, p.state]
+                .filter((v, i, a) => v && v !== title && a.indexOf(v) === i).join(', ');
+            return {
+                lat: f.geometry.coordinates[1],
+                lng: f.geometry.coordinates[0],
+                title,
+                detail,
+                address: [title, detail].filter(Boolean).join(', ').split(',').slice(0, 3).join(',').trim(),
+            };
+        });
+    }
+
+    function renderSuggestions() {
+        const box = $('suggestions');
+        if (!search.results.length) { showSuggestionInfo('Alamat tidak ditemukan. Coba kata lain atau klik peta.'); return; }
+        box.innerHTML = search.results.map((r, i) => `
+            <li role="option" data-i="${i}">
+                <b>${escapeHtml(r.title)}</b>
+                ${r.detail ? `<small>${escapeHtml(r.detail)}</small>` : ''}
+            </li>`).join('');
+        box.querySelectorAll('li').forEach(li => {
+            // mousedown (bukan click) supaya terpilih sebelum input kehilangan fokus
+            li.addEventListener('mousedown', (e) => { e.preventDefault(); choose(Number(li.dataset.i)); });
+        });
+        box.hidden = false;
+    }
+
+    function showSuggestionInfo(text) {
+        search.results = [];
+        const box = $('suggestions');
+        box.innerHTML = `<li class="info">${escapeHtml(text)}</li>`;
+        box.hidden = false;
+    }
+
+    function highlight() {
+        $('suggestions').querySelectorAll('li').forEach((li, i) => {
+            li.classList.toggle('active', i === search.index);
+            if (i === search.index) li.scrollIntoView({ block: 'nearest' });
+        });
+    }
+
+    function choose(i) {
+        const r = search.results[i];
+        if (!r) return;
+        const type = search.type;
+        hideSuggestions();
+        $(type + '-text').blur();
+        setPoint(type, r.lat, r.lng, r.address);
+        // Lanjut ke kolom tujuan kalau masih kosong
+        if (type === 'pickup' && !state.dest) setTimeout(() => $('dest-text').focus(), 50);
+    }
+
+    function hideSuggestions() {
+        clearTimeout(search.timer);
+        search.seq++;
+        search.results = [];
+        search.index = -1;
+        $('suggestions').hidden = true;
     }
 
     function placeMarker(type, lat, lng) {
@@ -255,8 +397,9 @@
         });
         state.pickup = state.dest = null;
         drawLine();
-        $('pickup-text').textContent = 'Klik peta atau pakai GPS';
-        $('dest-text').textContent = 'Klik peta untuk memilih';
+        $('pickup-text').value = '';
+        $('dest-text').value = '';
+        hideSuggestions();
         $('quote').hidden = true;
         $('btn-order').disabled = true;
         $('panel-ride').hidden = true;

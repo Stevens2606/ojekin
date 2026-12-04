@@ -8,7 +8,7 @@
     <title>@yield('title', 'Ojekin') · Ojekin</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=3">
 </head>
 <body class="@yield('body_class')">
     <header class="topbar">
@@ -43,7 +43,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="{{ asset('js/common.js') }}?v=2"></script>
+    <script src="{{ asset('js/common.js') }}?v=3"></script>
     @stack('scripts')
 </body>
 </html>
