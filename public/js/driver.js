@@ -1,0 +1,286 @@
+/* Halaman driver: online/offline, kirim GPS, lihat & terima pesanan, ubah status. */
+(function () {
+    const { api, toast, escapeHtml, createMap, icons } = window.Ojekin;
+    const cfg = window.OJEKIN_DRIVER;
+    const POLL_MS = 3000;       // ambil daftar pesanan
+    const LOCATION_MS = 5000;   // kirim lokasi GPS
+
+    const $ = (id) => document.getElementById(id);
+    const hasPos = cfg.driver.lat !== null && cfg.driver.lng !== null;
+    const map = createMap('map', hasPos ? [cfg.driver.lat, cfg.driver.lng] : undefined, 15);
+
+    const state = {
+        online: cfg.driver.is_online,
+        simulation: false,
+        pos: hasPos ? { lat: cfg.driver.lat, lng: cfg.driver.lng } : null,
+        lastSent: null,
+        gpsWatch: null,
+        me: null,                     // marker posisi driver
+        active: null,                 // pesanan yang sedang dikerjakan
+        activeLayers: [],
+        nearbyLayers: [],
+    };
+
+    // ---------- Marker posisi saya ----------
+    function drawMe() {
+        if (!state.pos) return;
+        if (state.me) {
+            state.me.setLatLng([state.pos.lat, state.pos.lng]);
+            state.me.setIcon(icons.bike(!state.online));
+        } else {
+            state.me = L.marker([state.pos.lat, state.pos.lng], { icon: icons.bike(!state.online), zIndexOffset: 1000 })
+                .bindTooltip('Posisi saya').addTo(map);
+        }
+    }
+    drawMe();
+
+    $('btn-center').addEventListener('click', () => {
+        if (state.pos) map.setView([state.pos.lat, state.pos.lng], 16);
+        else toast('Posisi belum diketahui. Izinkan GPS atau pakai mode simulasi.', true);
+    });
+
+    // ---------- Online / offline ----------
+    function renderOnline() {
+        $('online-switch').checked = state.online;
+        $('online-text').textContent = state.online ? 'Online — siap menerima pesanan' : 'Offline';
+        $('online-text').style.color = state.online ? 'var(--green-dark)' : '';
+        drawMe();
+    }
+    renderOnline();
+
+    $('online-switch').addEventListener('change', async (e) => {
+        const wanted = e.target.checked;
+        e.target.disabled = true;
+        try {
+            const res = await api(cfg.urls.status, 'POST', { online: wanted });
+            state.online = res.is_online;
+            toast(state.online ? 'Kamu online. Semangat narik!' : 'Kamu offline.');
+            if (state.online) { startGps(); sendLocation(true); }
+            else stopGps();
+            poll();
+        } catch (err) {
+            toast(err.message, true);
+        } finally {
+            e.target.disabled = false;
+            renderOnline();
+        }
+    });
+
+    // ---------- GPS asli ----------
+    function startGps() {
+        if (state.simulation || state.gpsWatch !== null || !navigator.geolocation) return;
+        state.gpsWatch = navigator.geolocation.watchPosition(
+            (p) => {
+                if (state.simulation) return;
+                const first = !state.pos;
+                state.pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+                drawMe();
+                if (first) map.setView([state.pos.lat, state.pos.lng], 16);
+            },
+            () => toast('GPS tidak tersedia. Nyalakan "Mode simulasi" untuk tes di laptop.', true),
+            { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+        );
+    }
+    function stopGps() {
+        if (state.gpsWatch !== null) navigator.geolocation.clearWatch(state.gpsWatch);
+        state.gpsWatch = null;
+    }
+
+    /** Kirim lokasi ke server (dipanggil tiap 5 detik). */
+    async function sendLocation(force = false) {
+        if (!state.pos) return;
+        if (!state.online && !state.active) return;
+        const same = state.lastSent && state.lastSent.lat === state.pos.lat && state.lastSent.lng === state.pos.lng;
+        if (same && !force) return;
+        try {
+            await api(cfg.urls.location, 'POST', state.pos);
+            state.lastSent = { ...state.pos };
+        } catch (e) { /* coba lagi nanti */ }
+    }
+    setInterval(sendLocation, LOCATION_MS);
+
+    // ---------- Mode simulasi ----------
+    $('sim-switch').addEventListener('change', (e) => {
+        state.simulation = e.target.checked;
+        $('sim-banner').hidden = !state.simulation;
+        if (state.simulation) stopGps();
+        else if (state.online || state.active) startGps();
+    });
+
+    map.on('click', (e) => {
+        if (!state.simulation) return;
+        state.pos = { lat: e.latlng.lat, lng: e.latlng.lng };
+        drawMe();
+        sendLocation(true); // langsung kirim supaya penumpang cepat melihatnya
+    });
+
+    // ---------- Daftar pesanan terdekat ----------
+    function clearLayers(list) {
+        list.forEach(l => map.removeLayer(l));
+        list.length = 0;
+    }
+
+    function renderNearby(rides) {
+        clearLayers(state.nearbyLayers);
+        const list = $('order-list');
+        list.innerHTML = '';
+
+        if (!state.online) {
+            $('order-empty').textContent = 'Nyalakan status online untuk menerima pesanan.';
+            $('order-empty').hidden = false;
+            return;
+        }
+        $('order-empty').hidden = rides.length > 0;
+        $('order-empty').textContent = 'Belum ada pesanan di sekitarmu (radius 10 km). Menunggu…';
+
+        rides.forEach(r => {
+            const li = document.createElement('li');
+            li.className = 'order-item';
+            li.innerHTML = `
+                <div class="order-meta">
+                    <span>${r.distance_to_pickup_km !== null ? '📍 ' + r.distance_to_pickup_km.toLocaleString('id-ID') + ' km darimu' : ''}</span>
+                    <b>${r.price_label}</b>
+                </div>
+                <div class="route-lines">
+                    <div><span class="dot pickup"></span><span>${escapeHtml(r.pickup.address || 'Titik jemput')}</span></div>
+                    <div><span class="dot dest"></span><span>${escapeHtml(r.dest.address || 'Tujuan')}</span></div>
+                </div>
+                <div class="order-meta"><span class="muted">${escapeHtml(r.passenger ? r.passenger.name : '')} · ${r.distance_km.toLocaleString('id-ID')} km</span></div>
+                <button type="button" class="btn btn-primary btn-block btn-sm">Terima pesanan</button>`;
+            li.querySelector('button').addEventListener('click', (e) => acceptRide(r.id, e.target));
+            li.addEventListener('mouseenter', () => map.panTo([r.pickup.lat, r.pickup.lng]));
+            list.appendChild(li);
+
+            state.nearbyLayers.push(
+                L.marker([r.pickup.lat, r.pickup.lng], { icon: icons.pickup() })
+                    .bindTooltip(`${escapeHtml(r.price_label)} · ${escapeHtml(r.pickup.address || '')}`).addTo(map)
+            );
+        });
+    }
+
+    async function acceptRide(id, btn) {
+        btn.disabled = true;
+        btn.textContent = 'Menerima…';
+        try {
+            const res = await api(cfg.urls.accept.replace('__ID__', id), 'POST');
+            toast('Pesanan diterima! Segera jemput penumpang.');
+            showActive(res.active, true);
+        } catch (e) {
+            toast(e.message, true);
+            poll();
+        }
+    }
+
+    // ---------- Pesanan aktif ----------
+    function showActive(ride, fit = false) {
+        const prev = state.active;
+        state.active = ride;
+
+        if (!ride) {
+            $('panel-active').hidden = true;
+            $('panel-nearby').hidden = false;
+            clearLayers(state.activeLayers);
+            if (prev) {
+                toast('Pesanan dibatalkan oleh penumpang.', true);
+            }
+            return;
+        }
+
+        $('panel-nearby').hidden = true;
+        $('panel-active').hidden = false;
+        clearLayers(state.nearbyLayers);
+
+        if (!prev || prev.id !== ride.id) {
+            clearLayers(state.activeLayers);
+            state.activeLayers.push(
+                L.marker([ride.pickup.lat, ride.pickup.lng], { icon: icons.pickup() }).bindTooltip('Jemput').addTo(map),
+                L.marker([ride.dest.lat, ride.dest.lng], { icon: icons.dest() }).bindTooltip('Tujuan').addTo(map),
+                L.polyline([[ride.pickup.lat, ride.pickup.lng], [ride.dest.lat, ride.dest.lng]],
+                    { color: '#0b8a4a', weight: 4, dashArray: '8 8', opacity: .8 }).addTo(map)
+            );
+            fit = true;
+        }
+        if (fit) {
+            const pts = [[ride.pickup.lat, ride.pickup.lng], [ride.dest.lat, ride.dest.lng]];
+            if (state.pos) pts.push([state.pos.lat, state.pos.lng]);
+            map.fitBounds(pts, { padding: [60, 60], maxZoom: 16 });
+        }
+
+        renderActive(ride);
+        startGps();
+    }
+
+    function renderActive(r) {
+        const p = r.passenger || {};
+        const next = r.status === 'accepted'
+            ? { label: '✅ Penumpang sudah dijemput', url: cfg.urls.pickup, hint: 'Menuju titik jemput (penanda hijau).' }
+            : { label: '🏁 Selesaikan perjalanan', url: cfg.urls.complete, hint: 'Antar penumpang ke tujuan (penanda merah).' };
+
+        $('panel-active').innerHTML = `
+            <div class="ride-box">
+                <div class="ride-head">
+                    <h2 style="margin:0">Pesanan #${r.id}</h2>
+                    <span class="status-pill status-${r.status}">${escapeHtml(r.status_label)}</span>
+                </div>
+                <div class="driver-card">
+                    <div class="avatar">🧍</div>
+                    <div>
+                        <b>${escapeHtml(p.name || 'Penumpang')}</b><br>
+                        ${p.phone ? `<a href="tel:${escapeHtml(p.phone)}">${escapeHtml(p.phone)}</a>` : ''}
+                    </div>
+                </div>
+                <div class="route-lines">
+                    <div><span class="dot pickup"></span><span>${escapeHtml(r.pickup.address || 'Titik jemput')}</span></div>
+                    <div><span class="dot dest"></span><span>${escapeHtml(r.dest.address || 'Tujuan')}</span></div>
+                </div>
+                <div class="quote" style="margin:0">
+                    <div><small>Jarak</small><br><b>${r.distance_km.toLocaleString('id-ID')} km</b></div>
+                    <div style="text-align:right"><small>Terima tunai</small><br><span class="price">${r.price_label}</span></div>
+                </div>
+                <p class="hint" style="margin:0">${next.hint}</p>
+                <button type="button" class="btn btn-primary btn-block" id="btn-next">${next.label}</button>
+            </div>`;
+
+        $('btn-next').addEventListener('click', async (e) => {
+            e.target.disabled = true;
+            try {
+                const res = await api(next.url.replace('__ID__', r.id), 'POST');
+                if (res.active.status === 'completed') {
+                    toast(`Perjalanan selesai. +${res.active.price_label} 🎉`);
+                    state.active = null;
+                    showActive(null);
+                    poll();
+                } else {
+                    toast('Status diperbarui.');
+                    showActive(res.active);
+                }
+            } catch (err) {
+                toast(err.message, true);
+                e.target.disabled = false;
+                poll();
+            }
+        });
+    }
+
+    // ---------- Polling tiap 3 detik ----------
+    async function poll() {
+        if (document.hidden) return;
+        try {
+            const res = await api(cfg.urls.feed);
+            if (res.active) {
+                const changed = !state.active || state.active.id !== res.active.id || state.active.status !== res.active.status;
+                if (changed) showActive(res.active);
+                else state.active = res.active;
+            } else {
+                if (state.active) showActive(null);
+                renderNearby(res.nearby);
+            }
+        } catch (e) { /* coba lagi nanti */ }
+    }
+    setInterval(poll, POLL_MS);
+
+    // ---------- Mulai ----------
+    if (cfg.activeRide) showActive(cfg.activeRide, true);
+    if (state.online || state.active) startGps();
+    poll();
+})();
