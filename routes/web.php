@@ -1,7 +1,46 @@
 <?php
 
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DriverController;
+use App\Http\Controllers\HistoryController;
+use App\Http\Controllers\PassengerController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return Auth::check() ? redirect(Auth::user()->homeRoute()) : redirect()->route('login');
+});
+
+// ---------- Tamu (belum login) ----------
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::get('/daftar', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/daftar', [AuthController::class, 'register']);
+});
+
+// ---------- Sudah login ----------
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/riwayat', [HistoryController::class, 'index'])->name('history');
+
+    // Penumpang
+    Route::middleware('role:passenger')->prefix('penumpang')->name('passenger.')->group(function () {
+        Route::get('/', [PassengerController::class, 'dashboard'])->name('dashboard');
+        Route::post('/estimasi', [PassengerController::class, 'quote'])->name('quote');
+        Route::post('/pesan', [PassengerController::class, 'store'])->name('rides.store');
+        Route::get('/pesanan-aktif', [PassengerController::class, 'current'])->name('rides.current');
+        Route::post('/pesanan/{ride}/batal', [PassengerController::class, 'cancel'])->name('rides.cancel');
+    });
+
+    // Driver
+    Route::middleware('role:driver')->prefix('driver')->name('driver.')->group(function () {
+        Route::get('/', [DriverController::class, 'dashboard'])->name('dashboard');
+        Route::post('/status', [DriverController::class, 'toggleOnline'])->name('status');
+        Route::post('/lokasi', [DriverController::class, 'updateLocation'])->name('location');
+        Route::get('/pesanan', [DriverController::class, 'feed'])->name('feed');
+        Route::post('/pesanan/{ride}/terima', [DriverController::class, 'accept'])->name('rides.accept');
+        Route::post('/pesanan/{ride}/jemput', [DriverController::class, 'pickup'])->name('rides.pickup');
+        Route::post('/pesanan/{ride}/selesai', [DriverController::class, 'complete'])->name('rides.complete');
+    });
 });
