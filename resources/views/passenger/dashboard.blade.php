@@ -7,47 +7,64 @@
 <div id="map"></div>
 
 <div class="map-fab">
-    <button type="button" class="btn btn-sm" id="btn-gps" title="Pakai lokasi saya">📍 Lokasi saya</button>
+    <button type="button" class="fab-btn" id="btn-gps" title="Pakai lokasi saya" aria-label="Pakai lokasi saya">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Lokasi saya</span>
+    </button>
+    @include('partials.zoom-bar', ['withDriver' => true])
 </div>
 
 <section class="sheet" id="sheet">
     {{-- Tahap 1: pilih titik & lihat harga --}}
     <div id="panel-order">
-        <h2>Mau ke mana, {{ explode(' ', auth()->user()->name)[0] }}?</h2>
+        <div class="order-head">
+            <div>
+                <small class="eyebrow">🏍️ Ojekin Ride</small>
+                <h2>Mau ke mana, {{ explode(' ', auth()->user()->name)[0] }}?</h2>
+            </div>
+        </div>
 
         <div class="points">
-            <div class="point active" data-target="pickup">
-                <span class="dot pickup"></span>
-                <label class="txt">
-                    <small>Titik jemput</small>
-                    <input type="text" id="pickup-text" class="point-input" data-target="pickup"
-                           placeholder="Ketik alamat, klik peta, atau pakai GPS" autocomplete="off">
-                </label>
-            </div>
-            <div class="point" data-target="dest">
-                <span class="dot dest"></span>
-                <label class="txt">
-                    <small>Tujuan</small>
-                    <input type="text" id="dest-text" class="point-input" data-target="dest"
-                           placeholder="Ketik alamat tujuan atau klik peta" autocomplete="off">
-                </label>
+            <div class="route-card">
+                <div class="point active" data-target="pickup">
+                    <span class="dot pickup"></span>
+                    <label class="txt">
+                        <small>Titik jemput</small>
+                        <input type="text" id="pickup-text" class="point-input" data-target="pickup"
+                               placeholder="Ketik alamat, klik peta, atau pakai GPS" autocomplete="off">
+                    </label>
+                </div>
+                <div class="point" data-target="dest">
+                    <span class="dot dest"></span>
+                    <label class="txt">
+                        <small>Tujuan</small>
+                        <input type="text" id="dest-text" class="point-input" data-target="dest"
+                               placeholder="Mau diantar ke mana?" autocomplete="off">
+                    </label>
+                </div>
+                <button type="button" class="swap-btn" id="btn-swap" title="Tukar jemput & tujuan" aria-label="Tukar titik jemput dan tujuan" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v15m0 0-3.5-3.5M8 19l3.5-3.5M16 20V5m0 0-3.5 3.5M16 5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
             </div>
             <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
         </div>
         <p class="hint" id="hint">Ketik alamat lalu pilih dari daftar, atau klik peta untuk menaruh titik.</p>
 
         <div class="quote" id="quote" hidden>
-            <div>
-                <small>Estimasi jarak</small><br>
-                <b id="quote-distance">-</b>
+            <div class="quote-service">
+                <span class="quote-ico">🏍️</span>
+                <div>
+                    <b>Ojekin Ride</b>
+                    <small><span id="quote-distance">-</span> <span id="quote-source" class="quote-source"></span> · ± <span id="quote-eta">-</span></small>
+                </div>
             </div>
-            <div style="text-align:right">
-                <small>Harga</small><br>
+            <div class="quote-price">
                 <span class="price" id="quote-price">-</span>
+                <small>Bayar tunai</small>
             </div>
         </div>
 
-        <button type="button" class="btn btn-primary btn-block" id="btn-order" disabled>Pesan Ojek</button>
+        <button type="button" class="btn btn-primary btn-block btn-lg" id="btn-order" disabled>Pesan Ojek</button>
     </div>
 
     {{-- Tahap 2: pesanan berjalan --}}
@@ -68,5 +85,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/passenger.js') }}?v=4"></script>
+<script src="{{ asset('js/passenger.js') }}?v=8"></script>
 @endpush

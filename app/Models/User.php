@@ -79,6 +79,85 @@ class User extends Authenticatable
         ];
     }
 
+    /** Inisial nama untuk avatar, mis. "Budi Penumpang" -> "BP". */
+    public function initials(): string
+    {
+        return collect(preg_split('/\s+/', trim($this->name)))->filter()->take(2)
+            ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') ?: '?';
+    }
+
+    /** Apakah dua pengguna pernah berada di perjalanan yang sama (penumpang & driver). */
+    public function sharesRideWith(User $other): bool
+    {
+        if ($this->id === $other->id) {
+            return true;
+        }
+
+        return Ride::query()
+            ->where(fn ($q) => $q->where('passenger_id', $this->id)->where('driver_id', $other->id))
+            ->orWhere(fn ($q) => $q->where('passenger_id', $other->id)->where('driver_id', $this->id))
+            ->exists();
+    }
+
+    /**
+     * Data profil yang aman ditampilkan ke pengguna lain (tanpa email/lokasi).
+     *
+     * @return array<string, mixed>
+     */
+    public function publicProfile(): array
+    {
+        $rides = $this->isDriver() ? $this->ridesAsDriver() : $this->ridesAsPassenger();
+        $completed = (clone $rides)->where('status', Ride::COMPLETED)->count();
+
+        $profile = [
+            'id' => $this->id,
+            'name' => $this->name,
+            'initials' => $this->initials(),
+            'role' => $this->role,
+            'role_label' => $this->isDriver() ? 'Driver' : 'Penumpang',
+            'member_since' => $this->created_at?->translatedFormat('F Y'),
+            'completed_trips' => $completed,
+        ];
+
+        if ($this->isDriver()) {
+            $profile['vehicle_plate'] = $this->vehicle_plate;
+            $profile['rating'] = $this->ratingSummary();
+            $profile['rating_breakdown'] = $this->ratingBreakdown();
+            $profile['reviews'] = $this->ridesAsDriver()
+                ->whereNotNull('rating')
+                ->with('passenger:id,name')
+                ->latest('rated_at')
+                ->limit(5)
+                ->get()
+                ->map(fn (Ride $r) => [
+                    'rating' => $r->rating,
+                    'review' => $r->review,
+                    'by' => $r->passenger ? explode(' ', $r->passenger->name)[0] : 'Penumpang',
+                    'date' => $r->rated_at?->translatedFormat('d M Y'),
+                ])->all();
+        } else {
+            $profile['cancelled_trips'] = $this->ridesAsPassenger()->where('status', Ride::CANCELLED)->count();
+            $profile['ratings_given'] = $this->ridesAsPassenger()->whereNotNull('rating')->count();
+        }
+
+        return $profile;
+    }
+
+    /** Jumlah penilaian per bintang (5..1) untuk driver. */
+    public function ratingBreakdown(): array
+    {
+        $counts = $this->ridesAsDriver()->whereNotNull('rating')
+            ->selectRaw('rating, COUNT(*) as total')->groupBy('rating')
+            ->pluck('total', 'rating');
+
+        $out = [];
+        foreach ([5, 4, 3, 2, 1] as $star) {
+            $out[$star] = (int) ($counts[$star] ?? 0);
+        }
+
+        return $out;
+    }
+
     /** URL dashboard sesuai peran. */
     public function homeRoute(): string
     {

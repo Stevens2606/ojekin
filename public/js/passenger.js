@@ -1,11 +1,13 @@
 /* Halaman penumpang: pilih titik di peta, lihat harga, pesan, pantau driver. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml } = window.Ojekin;
     const cfg = window.OJEKIN_PASSENGER;
     const POLL_MS = 3000;
 
     const map = createMap('map');
     const $ = (id) => document.getElementById(id);
+    const routeLine = createRouteLine(map);
+    const liveLeg = createLiveLeg(map);   // sisa rute motor -> jemput / tujuan
 
     const state = {
         target: 'pickup',                 // titik yang sedang dipilih: pickup | dest
@@ -15,6 +17,7 @@
         ride: null,                       // pesanan aktif (data dari server)
         pollTimer: null,
         quoteSeq: 0,
+        eta: null,                        // { mode, text } untuk kotak waktu tiba
     };
 
     // ---------- Pilih titik ----------
@@ -210,20 +213,74 @@
         state.markers[type].dragging[state.ride ? 'disable' : 'enable']();
     }
 
-    function drawLine() {
-        if (state.line) { map.removeLayer(state.line); state.line = null; }
-        if (state.pickup && state.dest) {
-            state.line = L.polyline([[state.pickup.lat, state.pickup.lng], [state.dest.lat, state.dest.lng]],
-                { color: '#0b8a4a', weight: 4, dashArray: '8 8', opacity: .8 }).addTo(map);
+    /** Gambar rute jemput -> tujuan (jalan sebenarnya bila tersedia). */
+    function drawLine(route = null) {
+        updateSwap();
+        if (state.ride && state.ride.status === 'picked_up') {
+            routeLine.clear(); // sisa rute digambar oleh liveLeg
+        } else if (state.pickup && state.dest) {
+            routeLine.show(state.pickup, state.dest, route).then(() => zoomBar.refresh());
+        } else {
+            routeLine.clear();
         }
+        zoomBar.refresh();
+    }
+
+    /** Batas peta yang mencakup semua titik + rute + driver. */
+    function allBounds() {
+        const pts = [state.pickup, state.dest].filter(Boolean).map(p => [p.lat, p.lng]);
+        if (state.markers.driver) pts.push(state.markers.driver.getLatLng());
+        if (!pts.length) return null;
+        const b = L.latLngBounds(pts);
+        if (routeLine.bounds()) b.extend(routeLine.bounds());
+        if (liveLeg.bounds()) b.extend(liveLeg.bounds());
+        return b;
     }
 
     function fitPoints() {
-        const pts = [state.pickup, state.dest].filter(Boolean).map(p => [p.lat, p.lng]);
-        if (state.ride && state.ride.driver && state.ride.driver.lat) pts.push([state.ride.driver.lat, state.ride.driver.lng]);
-        if (pts.length === 1) map.setView(pts[0], Math.max(map.getZoom(), 15));
-        else if (pts.length > 1) map.fitBounds(pts, fitOptions());
+        const b = allBounds();
+        if (!b) return;
+        if (b.getNorthEast().equals(b.getSouthWest())) map.setView(b.getCenter(), Math.max(map.getZoom(), 15));
+        else map.fitBounds(b, fitOptions());
     }
+
+    // ---------- Tombol zoom cepat ----------
+    const zoomBar = bindZoomBar(map, $('zoom-bar'), {
+        pickup: () => state.pickup && L.latLng(state.pickup.lat, state.pickup.lng),
+        dest: () => state.dest && L.latLng(state.dest.lat, state.dest.lng),
+        driver: () => state.markers.driver && state.markers.driver.getLatLng(),
+        route: () => (state.pickup && state.dest) ? allBounds() : null,
+    });
+
+    /** Label waktu tempuh (menit dari server). */
+    function etaLabel(minutes) {
+        const min = Math.max(1, Math.round(minutes || 1));
+        return min < 60 ? `${min} menit` : `${Math.floor(min / 60)} j ${min % 60} m`;
+    }
+
+    // ---------- Tukar jemput & tujuan ----------
+    function updateSwap() {
+        $('btn-swap').disabled = !!state.ride || !(state.pickup || state.dest);
+    }
+    $('btn-swap').addEventListener('click', () => {
+        if (state.ride) return;
+        const a = state.pickup, b = state.dest;
+        state.pickup = b; state.dest = a;
+        ['pickup', 'dest'].forEach(type => {
+            const p = state[type];
+            if (p) {
+                placeMarker(type, p.lat, p.lng);
+                $(type + '-text').value = p.address || '';
+            } else {
+                if (state.markers[type]) { map.removeLayer(state.markers[type]); state.markers[type] = null; }
+                $(type + '-text').value = '';
+            }
+        });
+        $('btn-swap').classList.remove('spin'); void $('btn-swap').offsetWidth; $('btn-swap').classList.add('spin');
+        drawLine();
+        fitPoints();
+        requestQuote();
+    });
 
     // ---------- GPS ----------
     $('btn-gps').addEventListener('click', () => {
@@ -249,6 +306,9 @@
             const q = await api(cfg.urls.quote, 'POST', coordsBody());
             if (seq !== state.quoteSeq) return; // sudah ada permintaan yang lebih baru
             $('quote-distance').textContent = q.distance_km.toLocaleString('id-ID') + ' km';
+            $('quote-eta').textContent = etaLabel(q.duration_min);
+            $('quote-source').textContent = q.source === 'road' ? 'lewat jalan' : 'perkiraan';
+            if (q.route) { drawLine({ coords: q.route }); fitPoints(); }
             $('quote-price').textContent = q.price_label;
             $('quote').hidden = false;
             $('btn-order').disabled = false;
@@ -301,6 +361,7 @@
 
         updateDriverMarker(ride);
         renderRidePanel(ride);
+        updateEta(ride);
 
         $('panel-order').hidden = true;
         $('panel-ride').hidden = false;
@@ -318,6 +379,7 @@
     }
 
     function updateDriverMarker(ride) {
+        setTimeout(() => zoomBar.refresh(), 0);
         const d = ride.driver;
         const showDriver = d && d.lat !== null && ['accepted', 'picked_up'].includes(ride.status);
         if (!showDriver) {
@@ -342,13 +404,14 @@
             middle = `<div class="searching-anim"><div class="spinner"></div> Mencari driver terdekat…</div>`;
         } else if (d) {
             middle = `
-                <div class="driver-card">
+                <div class="driver-card clickable" data-profile-id="${d.id}" role="button" tabindex="0" title="Lihat profil driver">
                     <div class="avatar">🏍️</div>
-                    <div>
+                    <div class="driver-card-info">
                         <b>${escapeHtml(d.name)}</b> ${ratingBadge(d.rating)}<br>
                         <span class="plate">${escapeHtml(d.vehicle_plate || '-')}</span>
                         ${d.phone ? ` · <a href="tel:${escapeHtml(d.phone)}">${escapeHtml(d.phone)}</a>` : ''}
                     </div>
+                    <span class="profile-link">Profil ›</span>
                 </div>`;
         }
 
@@ -358,6 +421,8 @@
                     <h2 style="margin:0">Pesanan #${ride.id}</h2>
                     <span class="status-pill status-${ride.status}">${escapeHtml(ride.status_label)}</span>
                 </div>
+                ${progressSteps(ride.status)}
+                ${etaMode(ride) ? `<div id="eta-slot">${etaHtml(state.eta && state.eta.mode === etaMode(ride) ? state.eta.text : null, etaMode(ride))}</div>` : ''}
                 ${middle}
                 <div class="route-lines">
                     <div><span class="dot pickup"></span><span>${escapeHtml(ride.pickup.address || 'Titik jemput')}</span></div>
@@ -375,6 +440,40 @@
         if (canCancel) $('btn-cancel').addEventListener('click', cancelRide);
         if (finished) $('btn-new').addEventListener('click', resetOrder);
         if (ride.can_rate) bindRatingForm();
+    }
+
+    // ---------- Waktu tiba (ETA) langsung ----------
+    function etaMode(ride) {
+        if (!ride || !ride.driver || ride.driver.lat === null) return null;
+        return ride.status === 'accepted' ? 'pickup' : ride.status === 'picked_up' ? 'dest' : null;
+    }
+
+    async function updateEta(ride) {
+        const mode = etaMode(ride);
+        if (!mode) { liveLeg.clear(); state.eta = null; return; }
+        liveLeg.setColor(mode === 'pickup' ? '#2f6fdf' : '#0b8a4a');
+        const from = { lat: ride.driver.lat, lng: ride.driver.lng };
+        const to = mode === 'pickup' ? ride.pickup : ride.dest;
+        const eta = await liveLeg.update(from, to);
+        if (!state.ride || state.ride.id !== ride.id || etaMode(state.ride) !== mode) return; // sudah berubah
+        const prev = state.eta;
+        state.eta = { mode, text: etaText(eta, mode) };
+        const slot = document.getElementById('eta-slot');
+        if (slot) slot.innerHTML = etaHtml(state.eta.text, mode);
+        if (mode === 'pickup' && eta && eta.arrived && !(prev && prev.text && prev.text.minutes === undefined)) {
+            toast('Driver sudah sampai di titik jemput! 📍');
+        }
+        zoomBar.refresh();
+    }
+
+    /** Penanda tahapan pesanan. */
+    function progressSteps(status) {
+        if (status === 'cancelled') return '';
+        const steps = [['searching', 'Cari driver'], ['accepted', 'Dijemput'], ['picked_up', 'Diantar'], ['completed', 'Selesai']];
+        const at = steps.findIndex(([k]) => k === status);
+        return `<ol class="steps" aria-label="Tahapan pesanan">${steps.map(([, label], i) =>
+            `<li class="${i < at ? 'done' : ''} ${i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><span></span>${label}</li>`
+        ).join('')}</ol>`;
     }
 
     // ---------- Rating & ulasan ----------
@@ -466,6 +565,8 @@
     function resetOrder() {
         stopPolling();
         state.ride = null;
+        state.eta = null;
+        liveLeg.clear();
         ['pickup', 'dest', 'driver'].forEach(k => {
             if (state.markers[k]) { map.removeLayer(state.markers[k]); state.markers[k] = null; }
         });

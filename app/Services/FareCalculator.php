@@ -40,6 +40,43 @@ class FareCalculator
         return (int) (round($raw / self::ROUND_TO) * self::ROUND_TO);
     }
 
+    /**
+     * Estimasi dari rute jalan sebenarnya (OSRM). Kalau rute tidak tersedia,
+     * kembali ke perkiraan garis lurus × 1,3.
+     *
+     * @return array{distance_km: float, price: int, duration_min: int, route: list<array{0: float, 1: float}>|null, source: string}
+     */
+    public static function quoteByRoad(float $lat1, float $lng1, float $lat2, float $lng2): array
+    {
+        $route = app(RouteService::class)->route($lat1, $lng1, $lat2, $lng2);
+
+        if ($route) {
+            $distance = max(0.01, $route['distance_km']);
+
+            return [
+                'distance_km' => $distance,
+                'price' => self::price($distance),
+                'duration_min' => $route['duration_min'],
+                'route' => $route['coords'],
+                'source' => 'road',
+            ];
+        }
+
+        $quote = self::quote($lat1, $lng1, $lat2, $lng2);
+
+        return $quote + [
+            'duration_min' => self::estimateMinutes($quote['distance_km']),
+            'route' => null,
+            'source' => 'estimate',
+        ];
+    }
+
+    /** Perkiraan waktu tempuh motor di kota (±25 km/jam). */
+    public static function estimateMinutes(float $distanceKm): int
+    {
+        return max(1, (int) round($distanceKm / 25 * 60));
+    }
+
     /** @return array{distance_km: float, price: int} */
     public static function quote(float $lat1, float $lng1, float $lat2, float $lng2): array
     {

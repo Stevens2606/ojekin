@@ -54,7 +54,11 @@
                 <div class="history-foot">
                     <span>
                         {{ $isDriver ? 'Penumpang' : 'Driver' }}:
-                        <b>{{ $other?->name ?? '-' }}</b>
+                        @if ($other)
+                            <button type="button" class="name-link" data-profile-id="{{ $other->id }}" title="Lihat profil">{{ $other->name }}</button>
+                        @else
+                            <b>-</b>
+                        @endif
                         @if (! $isDriver && $other?->vehicle_plate) <span class="plate">{{ $other->vehicle_plate }}</span> @endif
                     </span>
                     <span>{{ number_format($ride->distance_km, 1, ',', '.') }} km · <b>{{ $rp($ride->price) }}</b></span>

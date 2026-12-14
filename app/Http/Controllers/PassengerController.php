@@ -25,7 +25,7 @@ class PassengerController extends Controller
     public function quote(Request $request)
     {
         $c = $this->validateCoords($request);
-        $quote = FareCalculator::quote($c['pickup_lat'], $c['pickup_lng'], $c['dest_lat'], $c['dest_lng']);
+        $quote = FareCalculator::quoteByRoad($c['pickup_lat'], $c['pickup_lng'], $c['dest_lat'], $c['dest_lng']);
 
         if ($quote['distance_km'] > self::MAX_DISTANCE_KM) {
             return response()->json(['message' => 'Jarak terlalu jauh (maks. '.self::MAX_DISTANCE_KM.' km).'], 422);
@@ -48,7 +48,9 @@ class PassengerController extends Controller
             'dest_address' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $quote = FareCalculator::quote($c['pickup_lat'], $c['pickup_lng'], $c['dest_lat'], $c['dest_lng']);
+        // Rute yang sama dengan estimasi (diambil dari cache), jadi harga = yang dilihat penumpang.
+        $road = FareCalculator::quoteByRoad($c['pickup_lat'], $c['pickup_lng'], $c['dest_lat'], $c['dest_lng']);
+        $quote = ['distance_km' => $road['distance_km'], 'price' => $road['price']];
         if ($quote['distance_km'] > self::MAX_DISTANCE_KM || $quote['distance_km'] < 0.1) {
             return response()->json(['message' => 'Jarak perjalanan tidak valid.'], 422);
         }

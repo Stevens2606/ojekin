@@ -8,7 +8,11 @@
 <div class="sim-banner" id="sim-banner" hidden>Mode simulasi: klik peta untuk menggeser posisimu</div>
 
 <div class="map-fab">
-    <button type="button" class="btn btn-sm" id="btn-center" title="Ke posisi saya">🎯 Posisi saya</button>
+    <button type="button" class="fab-btn" id="btn-center" title="Ke posisi saya" aria-label="Ke posisi saya">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Posisi saya</span>
+    </button>
+    @include('partials.zoom-bar')
 </div>
 
 <section class="sheet">
@@ -59,5 +63,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/driver.js') }}?v=3"></script>
+<script src="{{ asset('js/driver.js') }}?v=7"></script>
 @endpush

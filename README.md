@@ -10,7 +10,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-15%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-24%20lulus-0b8a4a)
 
 </div>
 
@@ -24,9 +24,11 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 - Daftar & login sebagai **penumpang**
 - Pilih **titik jemput** dan **tujuan** dengan **mengetik alamat** (saran otomatis), klik peta, geser penanda, atau tombol **GPS**
 - Alamat otomatis dari koordinat (OpenStreetMap Nominatim)
-- **Estimasi jarak & harga** sebelum memesan (dihitung di server)
+- **Estimasi jarak, waktu & harga** sebelum memesan (dihitung di server dari **rute jalan sebenarnya**)
+- Garis **rute mengikuti jalan** (OSRM) + tombol **zoom cepat** ke titik jemput, tujuan, driver, atau seluruh rute
 - Pesan ojek, **batalkan** selama belum dijemput
 - Lihat data driver (nama, plat nomor, no. HP) dan **posisi driver bergerak di peta**
+- **Waktu tiba langsung**: "Driver tiba ± 5 menit lagi" saat dijemput, lalu "Sampai tujuan ± 10 menit lagi" + jam perkiraan tiba saat diantar; sisa rute ikut menyusut mengikuti posisi motor
 - **Riwayat perjalanan** + total perjalanan & total pengeluaran
 - **Beri rating 1–5 bintang + ulasan** untuk driver setelah perjalanan selesai (langsung di panel pesanan, atau belakangan dari halaman Riwayat)
 - Lihat **rating rata-rata driver** sebelum dan selama perjalanan
@@ -41,6 +43,11 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 - **Mode simulasi**: klik peta untuk menggeser posisi (untuk tes di laptop tanpa GPS)
 - **Riwayat** + total perjalanan & total pendapatan
 - **Rating rata-rata** di dasbor & riwayat, plus bintang dan ulasan dari tiap penumpang
+
+### 👤 Profil
+- Halaman **Profil saya**: statistik, ulasan (driver), ubah nama / no. HP / plat, dan ganti password
+- Ketuk kartu driver / penumpang saat perjalanan untuk melihat **profilnya** (rating, jumlah perjalanan, ulasan terbaru, jumlah pembatalan)
+- Profil hanya bisa dilihat oleh orang yang **pernah satu perjalanan**; email & lokasi tidak ditampilkan
 
 ### 🔐 Keamanan
 - Middleware `role` → penumpang tidak bisa membuka halaman driver, dan sebaliknya
@@ -151,6 +158,8 @@ stateDiagram-v2
 
 ### 💰 Rumus harga
 
+Jarak diambil dari **rute jalan OSRM** (disimpan di cache sehari). Kalau OSRM tidak bisa dihubungi, atau `OSRM_URL` dikosongkan di `.env`, jarak memakai perkiraan garis lurus:
+
 ```
 jarak      = Haversine(jemput, tujuan) × 1,3     ← perkiraan jarak jalan
 harga      = jarak × Rp 2.500
@@ -249,7 +258,7 @@ tests/Feature/OjekinTest.php
 - [ ] **OjekinFood** — pesan makanan dari restoran terdekat
 - [ ] **OjekinSend** — kirim paket/barang
 - [ ] **Pembayaran** — dompet digital / payment gateway (mis. Midtrans), selain tunai
-- [ ] Rute jalan sebenarnya (OSRM) menggantikan jarak garis lurus
+- [x] Rute jalan sebenarnya (OSRM) menggantikan jarak garis lurus
 - [x] Rating & ulasan driver
 - [ ] Notifikasi push & PWA (bisa di-*install* di HP)
 - [ ] Panel admin (verifikasi driver, laporan)

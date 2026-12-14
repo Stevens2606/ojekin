@@ -4,6 +4,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\PassengerController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RouteController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +25,13 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/riwayat', [HistoryController::class, 'index'])->name('history');
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil/password', [ProfileController::class, 'updatePassword'])
+        ->middleware('throttle:6,1')->name('profile.password');
+    Route::get('/pengguna/{user}', [ProfileController::class, 'public'])
+        ->middleware('throttle:60,1')->name('users.profile');
+    Route::get('/rute', [RouteController::class, 'show'])->middleware('throttle:60,1')->name('route');
 
     // Penumpang
     Route::middleware('role:passenger')->prefix('penumpang')->name('passenger.')->group(function () {

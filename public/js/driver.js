@@ -1,6 +1,6 @@
 /* Halaman driver: online/offline, kirim GPS, lihat & terima pesanan, ubah status. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons, fitOptions } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER;
     const POLL_MS = 3000;       // ambil daftar pesanan
     const LOCATION_MS = 5000;   // kirim lokasi GPS
@@ -8,6 +8,9 @@
     const $ = (id) => document.getElementById(id);
     const hasPos = cfg.driver.lat !== null && cfg.driver.lng !== null;
     const map = createMap('map', hasPos ? [cfg.driver.lat, cfg.driver.lng] : undefined, 15);
+    const routeLine = createRouteLine(map);
+    const liveLeg = createLiveLeg(map);
+    let etaState = null;
 
     const state = {
         online: cfg.driver.is_online,
@@ -24,6 +27,7 @@
     // ---------- Marker posisi saya ----------
     function drawMe() {
         if (!state.pos) return;
+        if (state.active) setTimeout(updateDriverEta, 0);
         if (state.me) {
             state.me.setLatLng([state.pos.lat, state.pos.lng]);
             state.me.setIcon(icons.bike(!state.online));
@@ -171,6 +175,46 @@
         }
     }
 
+    // ---------- Waktu tiba (ETA) ----------
+    async function updateDriverEta() {
+        const r = state.active;
+        if (!r || !state.pos) { liveLeg.clear(); return; }
+        const mode = r.status === 'accepted' ? 'pickup' : 'dest';
+        liveLeg.setColor(mode === 'pickup' ? '#2f6fdf' : '#0b8a4a');
+        const eta = await liveLeg.update(state.pos, mode === 'pickup' ? r.pickup : r.dest);
+        if (!state.active || state.active.id !== r.id || state.active.status !== r.status) return;
+        etaState = { mode, text: etaText(eta, mode) };
+        if (etaState.text && mode === 'pickup' && !eta.arrived) {
+            etaState.text.title = `Ke titik jemput ± ${eta.minutes} menit`;
+        } else if (etaState.text && mode === 'dest' && !eta.arrived) {
+            etaState.text.title = `Ke tujuan ± ${eta.minutes} menit`;
+        } else if (etaState.text && mode === 'pickup' && eta.arrived) {
+            etaState.text.title = 'Kamu sudah di titik jemput';
+            etaState.text.sub = 'Tekan "Penumpang sudah dijemput" setelah penumpang naik';
+        } else if (etaState.text && mode === 'dest' && eta.arrived) {
+            etaState.text.title = 'Kamu sudah sampai di tujuan';
+            etaState.text.sub = 'Tekan "Selesaikan perjalanan"';
+        }
+        const slot = document.getElementById('eta-slot');
+        if (slot) slot.innerHTML = etaHtml(etaState.text, mode);
+    }
+
+    // ---------- Tombol zoom cepat ----------
+    function activeBounds() {
+        const r = state.active;
+        if (!r) return null;
+        const b = L.latLngBounds([[r.pickup.lat, r.pickup.lng], [r.dest.lat, r.dest.lng]]);
+        if (state.pos) b.extend([state.pos.lat, state.pos.lng]);
+        if (routeLine.bounds()) b.extend(routeLine.bounds());
+        if (liveLeg.bounds()) b.extend(liveLeg.bounds());
+        return b;
+    }
+    const zoomBar = bindZoomBar(map, $('zoom-bar'), {
+        pickup: () => state.active && L.latLng(state.active.pickup.lat, state.active.pickup.lng),
+        dest: () => state.active && L.latLng(state.active.dest.lat, state.active.dest.lng),
+        route: activeBounds,
+    });
+
     // ---------- Pesanan aktif ----------
     function showActive(ride, fit = false) {
         const prev = state.active;
@@ -180,6 +224,10 @@
             $('panel-active').hidden = true;
             $('panel-nearby').hidden = false;
             clearLayers(state.activeLayers);
+            routeLine.clear();
+            liveLeg.clear();
+            etaState = null;
+            zoomBar.refresh();
             if (prev) {
                 toast('Pesanan dibatalkan oleh penumpang.', true);
             }
@@ -194,19 +242,16 @@
             clearLayers(state.activeLayers);
             state.activeLayers.push(
                 L.marker([ride.pickup.lat, ride.pickup.lng], { icon: icons.pickup() }).bindTooltip('Jemput').addTo(map),
-                L.marker([ride.dest.lat, ride.dest.lng], { icon: icons.dest() }).bindTooltip('Tujuan').addTo(map),
-                L.polyline([[ride.pickup.lat, ride.pickup.lng], [ride.dest.lat, ride.dest.lng]],
-                    { color: '#0b8a4a', weight: 4, dashArray: '8 8', opacity: .8 }).addTo(map)
+                L.marker([ride.dest.lat, ride.dest.lng], { icon: icons.dest() }).bindTooltip('Tujuan').addTo(map)
             );
+            routeLine.show(ride.pickup, ride.dest).then(() => zoomBar.refresh());
             fit = true;
         }
-        if (fit) {
-            const pts = [[ride.pickup.lat, ride.pickup.lng], [ride.dest.lat, ride.dest.lng]];
-            if (state.pos) pts.push([state.pos.lat, state.pos.lng]);
-            map.fitBounds(pts, fitOptions());
-        }
+        if (fit) map.fitBounds(activeBounds(), fitOptions());
+        zoomBar.refresh();
 
         renderActive(ride);
+        updateDriverEta();
         startGps();
     }
 
@@ -222,12 +267,14 @@
                     <h2 style="margin:0">Pesanan #${r.id}</h2>
                     <span class="status-pill status-${r.status}">${escapeHtml(r.status_label)}</span>
                 </div>
-                <div class="driver-card">
+                <div id="eta-slot">${etaHtml(etaState && etaState.mode === (r.status === 'accepted' ? 'pickup' : 'dest') ? etaState.text : null, r.status === 'accepted' ? 'pickup' : 'dest')}</div>
+                <div class="driver-card clickable" data-profile-id="${p.id}" role="button" tabindex="0" title="Lihat profil penumpang">
                     <div class="avatar">🧍</div>
-                    <div>
+                    <div class="driver-card-info">
                         <b>${escapeHtml(p.name || 'Penumpang')}</b><br>
                         ${p.phone ? `<a href="tel:${escapeHtml(p.phone)}">${escapeHtml(p.phone)}</a>` : ''}
                     </div>
+                    <span class="profile-link">Profil ›</span>
                 </div>
                 <div class="route-lines">
                     <div><span class="dot pickup"></span><span>${escapeHtml(r.pickup.address || 'Titik jemput')}</span></div>
@@ -270,7 +317,7 @@
             if (res.active) {
                 const changed = !state.active || state.active.id !== res.active.id || state.active.status !== res.active.status;
                 if (changed) showActive(res.active);
-                else state.active = res.active;
+                else { state.active = res.active; updateDriverEta(); }
             } else {
                 if (state.active) showActive(null);
                 renderNearby(res.nearby);

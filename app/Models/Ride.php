@@ -93,10 +93,12 @@ class Ride extends Model
             'price' => $this->price,
             'price_label' => 'Rp '.number_format($this->price, 0, ',', '.'),
             'passenger' => $this->passenger ? [
+                'id' => $this->passenger->id,
                 'name' => $this->passenger->name,
                 'phone' => $this->passenger->phone,
             ] : null,
             'driver' => $this->driver ? [
+                'id' => $this->driver->id,
                 'name' => $this->driver->name,
                 'phone' => $this->driver->phone,
                 'vehicle_plate' => $this->driver->vehicle_plate,
