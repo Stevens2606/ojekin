@@ -64,8 +64,9 @@
             store: @json(route('passenger.rides.store')),
             current: @json(route('passenger.rides.current')),
             cancel: @json(url('/penumpang/pesanan/__ID__/batal')),
+            rate: @json(url('/penumpang/pesanan/__ID__/nilai')),
         },
     };
 </script>
-<script src="{{ asset('js/passenger.js') }}?v=3"></script>
+<script src="{{ asset('js/passenger.js') }}?v=4"></script>
 @endpush

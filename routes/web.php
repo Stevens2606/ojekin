@@ -31,6 +31,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/pesan', [PassengerController::class, 'store'])->name('rides.store');
         Route::get('/pesanan-aktif', [PassengerController::class, 'current'])->name('rides.current');
         Route::post('/pesanan/{ride}/batal', [PassengerController::class, 'cancel'])->name('rides.cancel');
+        Route::post('/pesanan/{ride}/nilai', [PassengerController::class, 'rate'])
+            ->middleware('throttle:20,1')->name('rides.rate');
     });
 
     // Driver

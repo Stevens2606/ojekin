@@ -54,6 +54,31 @@ class User extends Authenticatable
         return $this->hasMany(Ride::class, 'driver_id');
     }
 
+    /**
+     * Rata-rata rating driver dari semua perjalanan yang sudah dinilai.
+     *
+     * @return array{avg: float|null, count: int}
+     */
+    public function ratingSummary(): array
+    {
+        if (! $this->isDriver()) {
+            return ['avg' => null, 'count' => 0];
+        }
+
+        $row = $this->ridesAsDriver()
+            ->whereNotNull('rating')
+            ->selectRaw('AVG(rating) as avg_rating, COUNT(*) as total')
+            ->toBase()
+            ->first();
+
+        $count = (int) ($row->total ?? 0);
+
+        return [
+            'avg' => $count > 0 ? round((float) $row->avg_rating, 1) : null,
+            'count' => $count,
+        ];
+    }
+
     /** URL dashboard sesuai peran. */
     public function homeRoute(): string
     {

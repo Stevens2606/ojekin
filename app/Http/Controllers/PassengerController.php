@@ -105,6 +105,54 @@ class PassengerController extends Controller
         return response()->json(['ride' => $ride->fresh(['driver', 'passenger'])->toClientArray()]);
     }
 
+    /**
+     * Beri rating (1-5 bintang) + ulasan opsional untuk driver.
+     * Hanya untuk perjalanan sendiri yang sudah selesai, dan hanya sekali:
+     * UPDATE ... WHERE rating IS NULL memastikan dua kiriman bersamaan
+     * tidak saling menimpa.
+     */
+    public function rate(Request $request, Ride $ride)
+    {
+        abort_unless($ride->passenger_id === $request->user()->id, 404);
+
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'review' => ['nullable', 'string', 'max:'.Ride::REVIEW_MAX],
+        ], [
+            'rating.required' => 'Pilih jumlah bintang dulu.',
+            'rating.between' => 'Rating harus 1 sampai 5 bintang.',
+        ], ['review' => 'ulasan']);
+
+        $review = isset($data['review']) ? trim($data['review']) : null;
+
+        $updated = Ride::whereKey($ride->id)
+            ->where('status', Ride::COMPLETED)
+            ->whereNotNull('driver_id')
+            ->whereNull('rating')
+            ->update([
+                'rating' => (int) $data['rating'],
+                'review' => $review !== '' ? $review : null,
+                'rated_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        if (! $updated) {
+            $message = $ride->status === Ride::COMPLETED
+                ? 'Perjalanan ini sudah kamu nilai.'
+                : 'Hanya perjalanan yang sudah selesai yang bisa dinilai.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 409)
+                : back()->with('error', $message);
+        }
+
+        if (! $request->expectsJson()) {
+            return back()->with('success', 'Terima kasih! Rating kamu sudah terkirim.');
+        }
+
+        return response()->json(['ride' => $ride->fresh(['driver', 'passenger'])->toClientArray()]);
+    }
+
     /** @return array{pickup_lat: float, pickup_lng: float, dest_lat: float, dest_lng: float} */
     private function validateCoords(Request $request): array
     {

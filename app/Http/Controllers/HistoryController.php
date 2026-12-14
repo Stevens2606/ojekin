@@ -19,6 +19,7 @@ class HistoryController extends Controller
             'totalTrips' => (clone $completed)->count(),
             'totalMoney' => (int) (clone $completed)->sum('price'),
             'totalKm' => (float) (clone $completed)->sum('distance_km'),
+            'rating' => $user->isDriver() ? $user->ratingSummary() : null,
             'rides' => $relation->with($user->isDriver() ? 'passenger' : 'driver')
                 ->latest()
                 ->paginate(10),

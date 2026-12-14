@@ -345,7 +345,7 @@
                 <div class="driver-card">
                     <div class="avatar">🏍️</div>
                     <div>
-                        <b>${escapeHtml(d.name)}</b><br>
+                        <b>${escapeHtml(d.name)}</b> ${ratingBadge(d.rating)}<br>
                         <span class="plate">${escapeHtml(d.vehicle_plate || '-')}</span>
                         ${d.phone ? ` · <a href="tel:${escapeHtml(d.phone)}">${escapeHtml(d.phone)}</a>` : ''}
                     </div>
@@ -367,12 +367,86 @@
                     <div><small>Jarak</small><br><b>${ride.distance_km.toLocaleString('id-ID')} km</b></div>
                     <div style="text-align:right"><small>Bayar tunai</small><br><span class="price">${ride.price_label}</span></div>
                 </div>
+                ${ride.status === 'completed' && d ? ratingSection(ride) : ''}
                 ${canCancel ? `<button type="button" class="btn btn-danger btn-block" id="btn-cancel">Batalkan pesanan</button>` : ''}
                 ${finished ? `<button type="button" class="btn btn-primary btn-block" id="btn-new">Pesan lagi</button>` : ''}
             </div>`;
 
         if (canCancel) $('btn-cancel').addEventListener('click', cancelRide);
         if (finished) $('btn-new').addEventListener('click', resetOrder);
+        if (ride.can_rate) bindRatingForm();
+    }
+
+    // ---------- Rating & ulasan ----------
+    function ratingBadge(r) {
+        if (!r || !r.count) return '<span class="rating-badge new">Driver baru</span>';
+        return `<span class="rating-badge" title="${r.count} penilaian">★ ${r.avg.toLocaleString('id-ID', { minimumFractionDigits: 1 })}</span>`;
+    }
+
+    function ratingSection(ride) {
+        if (ride.rating) {
+            return `
+                <div class="rate-box done">
+                    <small>Penilaianmu</small>
+                    <div class="stars-static" aria-label="${ride.rating} dari 5 bintang">${'★'.repeat(ride.rating)}<span class="off">${'★'.repeat(5 - ride.rating)}</span></div>
+                    ${ride.review ? `<p class="review-text">“${escapeHtml(ride.review)}”</p>` : ''}
+                </div>`;
+        }
+        if (!ride.can_rate) return '';
+        return `
+            <form class="rate-box" id="rate-form">
+                <b>Bagaimana perjalananmu bersama ${escapeHtml(ride.driver.name.split(' ')[0])}?</b>
+                <div class="star-input" role="radiogroup" aria-label="Rating driver">
+                    ${[1, 2, 3, 4, 5].map(n => `<button type="button" class="star" data-value="${n}" role="radio" aria-checked="false" aria-label="${n} bintang">★</button>`).join('')}
+                </div>
+                <small class="muted" id="rate-label">Ketuk bintang untuk memberi nilai</small>
+                <textarea id="rate-review" rows="2" maxlength="500" placeholder="Tulis ulasan (opsional)"></textarea>
+                <button type="submit" class="btn btn-primary btn-block" id="btn-rate" disabled>Kirim penilaian</button>
+            </form>`;
+    }
+
+    const RATING_LABELS = ['', 'Buruk sekali', 'Kurang', 'Cukup', 'Bagus', 'Luar biasa!'];
+
+    function bindRatingForm() {
+        const form = $('rate-form');
+        if (!form) return;
+        let value = 0;
+        const stars = form.querySelectorAll('.star');
+        const paint = (n) => stars.forEach(s => s.classList.toggle('on', Number(s.dataset.value) <= n));
+
+        stars.forEach(star => {
+            const n = Number(star.dataset.value);
+            star.addEventListener('mouseenter', () => paint(n));
+            star.addEventListener('mouseleave', () => paint(value));
+            star.addEventListener('click', () => {
+                value = n;
+                paint(n);
+                stars.forEach(s => s.setAttribute('aria-checked', String(Number(s.dataset.value) === n)));
+                $('rate-label').textContent = RATING_LABELS[n];
+                $('btn-rate').disabled = false;
+            });
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!value) return;
+            const btn = $('btn-rate');
+            btn.disabled = true;
+            btn.textContent = 'Mengirim…';
+            try {
+                const res = await api(cfg.urls.rate.replace('__ID__', state.ride.id), 'POST', {
+                    rating: value,
+                    review: $('rate-review').value.trim() || null,
+                });
+                state.ride = res.ride;
+                renderRidePanel(res.ride);
+                toast('Terima kasih atas penilaianmu! ⭐');
+            } catch (err) {
+                toast(err.message, true);
+                btn.disabled = false;
+                btn.textContent = 'Kirim penilaian';
+            }
+        });
     }
 
     async function cancelRide() {

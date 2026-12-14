@@ -125,4 +125,102 @@ class OjekinTest extends TestCase
         $res = $this->actingAs($this->driver())->getJson('/driver/pesanan')->assertOk();
         $this->assertSame([$near->id], array_column($res->json('nearby'), 'id'));
     }
+
+    private function completedRide(User $passenger, User $driver): Ride
+    {
+        $ride = $this->rideFor($passenger);
+        $ride->update(['driver_id' => $driver->id, 'status' => Ride::COMPLETED, 'completed_at' => now()]);
+
+        return $ride;
+    }
+
+    public function test_penumpang_bisa_memberi_rating_dan_ulasan(): void
+    {
+        $passenger = $this->passenger();
+        $driver = $this->driver();
+        $ride = $this->completedRide($passenger, $driver);
+
+        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/nilai", [
+            'rating' => 5, 'review' => '  Ramah dan hati-hati  ',
+        ])->assertOk()
+            ->assertJsonPath('ride.rating', 5)
+            ->assertJsonPath('ride.review', 'Ramah dan hati-hati')
+            ->assertJsonPath('ride.can_rate', false)
+            ->assertJsonPath('ride.driver.rating.count', 1);
+
+        $this->assertNotNull($ride->fresh()->rated_at);
+    }
+
+    public function test_rating_hanya_sekali_dan_hanya_untuk_perjalanan_selesai(): void
+    {
+        $passenger = $this->passenger();
+        $driver = $this->driver();
+
+        // Belum selesai: ditolak
+        $ongoing = $this->rideFor($passenger);
+        $ongoing->update(['driver_id' => $driver->id, 'status' => Ride::PICKED_UP]);
+        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ongoing->id}/nilai", ['rating' => 4])
+            ->assertStatus(409);
+
+        // Selesai: boleh sekali, kiriman kedua ditolak dan nilai pertama tetap
+        $ride = $this->completedRide($this->passenger(), $driver);
+        $owner = $ride->passenger;
+        $this->actingAs($owner)->postJson("/penumpang/pesanan/{$ride->id}/nilai", ['rating' => 4])->assertOk();
+        $this->actingAs($owner)->postJson("/penumpang/pesanan/{$ride->id}/nilai", ['rating' => 1])->assertStatus(409);
+        $this->assertSame(4, $ride->fresh()->rating);
+    }
+
+    public function test_rating_tidak_bisa_untuk_pesanan_orang_lain_dan_harus_1_sampai_5(): void
+    {
+        $passenger = $this->passenger();
+        $ride = $this->completedRide($passenger, $this->driver());
+
+        $this->actingAs($this->passenger())->postJson("/penumpang/pesanan/{$ride->id}/nilai", ['rating' => 5])
+            ->assertNotFound();
+        $this->actingAs($this->driver())->postJson("/penumpang/pesanan/{$ride->id}/nilai", ['rating' => 5])
+            ->assertForbidden();
+
+        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/nilai", ['rating' => 6])
+            ->assertJsonValidationErrors('rating');
+        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/nilai", ['rating' => 0])
+            ->assertJsonValidationErrors('rating');
+        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/nilai", [
+            'rating' => 3, 'review' => str_repeat('a', 501),
+        ])->assertJsonValidationErrors('review');
+
+        $this->assertNull($ride->fresh()->rating);
+    }
+
+    public function test_rata_rata_rating_driver_dan_tampil_di_riwayat(): void
+    {
+        $driver = $this->driver();
+        foreach ([5, 4, 4] as $stars) {
+            $passenger = $this->passenger();
+            $ride = $this->completedRide($passenger, $driver);
+            $this->actingAs($passenger)->post("/penumpang/pesanan/{$ride->id}/nilai", [
+                'rating' => $stars, 'review' => "Bintang {$stars}",
+            ])->assertRedirect()->assertSessionHas('success');
+        }
+
+        $this->assertSame(['avg' => 4.3, 'count' => 3], $driver->ratingSummary());
+
+        $this->actingAs($driver)->get('/riwayat')->assertOk()
+            ->assertSee('Rating kamu')->assertSee('4,3')->assertSee('dari 3 penilaian')
+            ->assertSee('Bintang 5');
+        $this->actingAs($driver)->get('/driver')->assertOk()->assertSee('4,3');
+    }
+
+    public function test_riwayat_penumpang_menampilkan_form_rating_untuk_yang_belum_dinilai(): void
+    {
+        $passenger = $this->passenger();
+        $ride = $this->completedRide($passenger, $this->driver());
+
+        $this->actingAs($passenger)->get('/riwayat')->assertOk()
+            ->assertSee(route('passenger.rides.rate', $ride), false);
+
+        $ride->update(['rating' => 5, 'rated_at' => now()]);
+
+        $this->actingAs($passenger)->get('/riwayat')->assertOk()
+            ->assertDontSee(route('passenger.rides.rate', $ride), false);
+    }
 }

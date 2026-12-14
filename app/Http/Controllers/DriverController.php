@@ -24,6 +24,7 @@ class DriverController extends Controller
                 'is_online' => $driver->is_online,
                 'lat' => $driver->lat,
                 'lng' => $driver->lng,
+                'rating' => $driver->ratingSummary(),
             ],
             'activeRide' => $this->activeRide($driver)?->toClientArray(),
         ]);

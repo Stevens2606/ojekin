@@ -31,7 +31,11 @@ class Ride extends Model
         'dest_lat', 'dest_lng', 'dest_address',
         'distance_km', 'price', 'status',
         'accepted_at', 'picked_up_at', 'completed_at',
+        'rating', 'review', 'rated_at',
     ];
+
+    /** Batas panjang ulasan (sama dengan kolom database). */
+    public const REVIEW_MAX = 500;
 
     protected function casts(): array
     {
@@ -42,6 +46,8 @@ class Ride extends Model
             'dest_lng' => 'float',
             'distance_km' => 'float',
             'price' => 'integer',
+            'rating' => 'integer',
+            'rated_at' => 'datetime',
             'accepted_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -61,6 +67,12 @@ class Ride extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereIn('status', self::ACTIVE_STATUSES);
+    }
+
+    /** Penumpang boleh menilai: perjalanan selesai, ada driver, dan belum dinilai. */
+    public function canBeRated(): bool
+    {
+        return $this->status === self::COMPLETED && $this->driver_id !== null && $this->rating === null;
     }
 
     public function statusLabel(): string
@@ -90,7 +102,11 @@ class Ride extends Model
                 'vehicle_plate' => $this->driver->vehicle_plate,
                 'lat' => $this->driver->lat,
                 'lng' => $this->driver->lng,
+                'rating' => $this->driver->ratingSummary(),
             ] : null,
+            'rating' => $this->rating,
+            'review' => $this->review,
+            'can_rate' => $this->canBeRated(),
         ];
     }
 }

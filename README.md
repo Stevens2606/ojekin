@@ -10,7 +10,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-10%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-15%20lulus-0b8a4a)
 
 </div>
 
@@ -28,6 +28,8 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 - Pesan ojek, **batalkan** selama belum dijemput
 - Lihat data driver (nama, plat nomor, no. HP) dan **posisi driver bergerak di peta**
 - **Riwayat perjalanan** + total perjalanan & total pengeluaran
+- **Beri rating 1–5 bintang + ulasan** untuk driver setelah perjalanan selesai (langsung di panel pesanan, atau belakangan dari halaman Riwayat)
+- Lihat **rating rata-rata driver** sebelum dan selama perjalanan
 
 ### 🏍️ Driver
 - Daftar sebagai **driver** dengan plat nomor kendaraan
@@ -38,11 +40,13 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 - Ubah status: **jemput → selesai**
 - **Mode simulasi**: klik peta untuk menggeser posisi (untuk tes di laptop tanpa GPS)
 - **Riwayat** + total perjalanan & total pendapatan
+- **Rating rata-rata** di dasbor & riwayat, plus bintang dan ulasan dari tiap penumpang
 
 ### 🔐 Keamanan
 - Middleware `role` → penumpang tidak bisa membuka halaman driver, dan sebaliknya
 - Harga **selalu dihitung ulang di server** (harga kiriman browser diabaikan)
 - Perubahan status memakai *conditional update* sehingga tidak bisa lompat status
+- Rating hanya untuk perjalanan **milik sendiri** yang **sudah selesai**, dan hanya **sekali** (`UPDATE … WHERE rating IS NULL`)
 - Proteksi CSRF, password di-*hash*, *rate limit* login
 
 ---
@@ -201,10 +205,13 @@ erDiagram
         string dest_address
         decimal distance_km
         int price
+        tinyint rating "1-5, nullable"
+        string review "nullable, maks. 500"
         string status
         timestamp accepted_at
         timestamp picked_up_at
         timestamp completed_at
+        timestamp rated_at
     }
 ```
 
@@ -243,7 +250,7 @@ tests/Feature/OjekinTest.php
 - [ ] **OjekinSend** — kirim paket/barang
 - [ ] **Pembayaran** — dompet digital / payment gateway (mis. Midtrans), selain tunai
 - [ ] Rute jalan sebenarnya (OSRM) menggantikan jarak garis lurus
-- [ ] Rating & ulasan driver
+- [x] Rating & ulasan driver
 - [ ] Notifikasi push & PWA (bisa di-*install* di HP)
 - [ ] Panel admin (verifikasi driver, laporan)
 

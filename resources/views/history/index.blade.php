@@ -20,6 +20,18 @@
         <small>{{ $isDriver ? 'Total pendapatan' : 'Total pengeluaran' }}</small>
         <b>{{ $rp($totalMoney) }}</b>
     </div>
+    @if ($isDriver)
+        <div class="stat">
+            <small>Rating kamu</small>
+            @if ($rating['count'] > 0)
+                <b><span class="star-ico">★</span> {{ number_format($rating['avg'], 1, ',', '.') }}</b>
+                <small>dari {{ $rating['count'] }} penilaian</small>
+            @else
+                <b>–</b>
+                <small>Belum ada penilaian</small>
+            @endif
+        </div>
+    @endif
 </div>
 
 @if ($rides->isEmpty())
@@ -47,6 +59,28 @@
                     </span>
                     <span>{{ number_format($ride->distance_km, 1, ',', '.') }} km · <b>{{ $rp($ride->price) }}</b></span>
                 </div>
+
+                @if ($ride->rating)
+                    <div class="history-rating">
+                        <span class="stars-static sm" aria-label="{{ $ride->rating }} dari 5 bintang">{{ str_repeat('★', $ride->rating) }}<span class="off">{{ str_repeat('★', 5 - $ride->rating) }}</span></span>
+                        @if ($ride->review)
+                            <p class="review-text">“{{ $ride->review }}”</p>
+                        @endif
+                    </div>
+                @elseif (! $isDriver && $ride->canBeRated())
+                    <form method="POST" action="{{ route('passenger.rides.rate', $ride) }}" class="history-rate-form">
+                        @csrf
+                        <fieldset class="star-radio">
+                            <legend>Beri nilai driver</legend>
+                            @for ($n = 5; $n >= 1; $n--)
+                                <input type="radio" name="rating" value="{{ $n }}" id="r{{ $ride->id }}-{{ $n }}" required>
+                                <label for="r{{ $ride->id }}-{{ $n }}" title="{{ $n }} bintang">★</label>
+                            @endfor
+                        </fieldset>
+                        <input type="text" name="review" maxlength="500" placeholder="Ulasan (opsional)">
+                        <button type="submit" class="btn btn-sm btn-primary">Kirim</button>
+                    </form>
+                @endif
             </li>
         @endforeach
     </ul>

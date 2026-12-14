@@ -14,7 +14,13 @@
 <section class="sheet">
     <div class="online-toggle">
         <div>
-            <b>{{ $driver['name'] }}</b> · <span class="plate">{{ $driver['vehicle_plate'] ?? '-' }}</span><br>
+            <b>{{ $driver['name'] }}</b> · <span class="plate">{{ $driver['vehicle_plate'] ?? '-' }}</span>
+            @if ($driver['rating']['count'] > 0)
+                <span class="rating-badge" title="{{ $driver['rating']['count'] }} penilaian">★ {{ number_format($driver['rating']['avg'], 1, ',', '.') }}</span>
+            @else
+                <span class="rating-badge new">Belum ada rating</span>
+            @endif
+            <br>
             <small class="muted" id="online-text">Offline</small>
         </div>
         <label class="switch" title="Online / offline">

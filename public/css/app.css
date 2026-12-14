@@ -270,7 +270,7 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 .empty { text-align: center; color: var(--muted); padding: 16px 0; font-size: .92rem; }
 
 /* ---------- Riwayat ---------- */
-.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 20px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 16px 0 20px; }
 .stat { background: var(--white); border-radius: var(--radius); padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .stat small { color: var(--muted); display: block; }
 .stat b { font-size: 1.5rem; }
@@ -280,6 +280,53 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 .history-foot b { color: var(--ink); }
 .pagination-wrap { margin-top: 18px; }
 .pagination-wrap nav { display: flex; justify-content: center; }
+
+/* ---------- Rating & ulasan ---------- */
+.rating-badge {
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 1px 7px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+    background: #fff6e0; color: #8a5a00; vertical-align: middle;
+}
+.rating-badge.new { background: var(--green-soft); color: var(--green-dark); font-weight: 600; }
+.rate-box {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+    padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+}
+.rate-box textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    font: inherit; resize: vertical; background: var(--white);
+}
+.rate-box textarea:focus { outline: 2px solid var(--green); border-color: transparent; }
+.rate-box.done small { color: var(--muted); }
+.star-input { display: flex; gap: 4px; }
+.star {
+    border: 0; background: none; cursor: pointer; padding: 2px;
+    font-size: 2.1rem; line-height: 1; color: #d6dbd8; transition: transform .1s, color .1s;
+}
+.star.on { color: var(--amber); }
+.star:hover { transform: scale(1.12); }
+.star:focus-visible { outline: 2px solid var(--green); border-radius: 6px; }
+.stars-static { color: var(--amber); font-size: 1.5rem; letter-spacing: 2px; line-height: 1; }
+.stars-static .off { color: #d6dbd8; }
+.star-ico { color: var(--amber); }
+.stars-static.sm { font-size: 1rem; letter-spacing: 1px; }
+.review-text { margin: 0; font-size: .9rem; color: var(--ink); font-style: italic; overflow-wrap: anywhere; }
+.history-rating { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.history-rate-form {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding-top: 8px; border-top: 1px dashed var(--line);
+}
+.history-rate-form input[type="text"] {
+    flex: 1; min-width: 140px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit;
+}
+/* Bintang pakai radio: urutan dibalik supaya hover menyalakan bintang di kirinya juga */
+.star-radio { display: inline-flex; flex-direction: row-reverse; border: 0; margin: 0; padding: 0; }
+.star-radio legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.star-radio input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.star-radio label { font-size: 1.5rem; line-height: 1; color: #d6dbd8; cursor: pointer; padding: 0 1px; }
+.star-radio label:hover, .star-radio label:hover ~ label,
+.star-radio input:checked ~ label { color: var(--amber); }
+.star-radio input:focus-visible + label { outline: 2px solid var(--green); border-radius: 4px; }
 
 /* ---------- Leaflet marker kustom ---------- */
 .pin {
