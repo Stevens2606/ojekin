@@ -1,0 +1,24 @@
+{
+    "name": "Ojekin — Pesan Ojek Online",
+    "short_name": "Ojekin",
+    "description": "Pesan ojek, pantau driver di peta, dan lihat harga sebelum memesan.",
+    "id": "/",
+    "start_url": "/?source=pwa",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#0b8a4a",
+    "theme_color": "#0b8a4a",
+    "lang": "id",
+    "categories": ["travel", "navigation"],
+    "icons": [
+        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ],
+    "shortcuts": [
+        { "name": "Pesan ojek", "url": "/penumpang?source=pwa", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+        { "name": "Riwayat", "url": "/riwayat?source=pwa", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    ]
+}

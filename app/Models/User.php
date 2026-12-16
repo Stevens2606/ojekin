@@ -32,6 +32,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function apiTokens(): HasMany
+    {
+        return $this->hasMany(ApiToken::class);
+    }
+
     public function isDriver(): bool
     {
         return $this->role === self::ROLE_DRIVER;

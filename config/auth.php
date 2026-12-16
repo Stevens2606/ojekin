@@ -42,6 +42,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Aplikasi mobile (Flutter): token Bearer, lihat AppServiceProvider.
+        'api' => [
+            'driver' => 'ojekin-token',
+            'provider' => 'users',
+        ],
     ],
 
     /*

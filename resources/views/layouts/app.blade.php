@@ -12,10 +12,18 @@
         @endif
     @endauth
     <meta name="theme-color" content="#0b8a4a">
+    {{-- PWA: bisa dipasang ke layar utama HP --}}
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('icons/favicon-32.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Ojekin">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>@yield('title', 'Ojekin') · Ojekin</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=11">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=12">
 </head>
 <body class="@yield('body_class')">
     <header class="topbar">
@@ -72,6 +80,14 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="{{ asset('js/common.js') }}?v=9"></script>
+    {{-- Banner "Pasang Ojekin" (muncul otomatis bila browser mendukung) --}}
+    <div class="install-banner" id="install-banner" role="dialog" aria-label="Pasang aplikasi Ojekin" hidden>
+        <img src="{{ asset('icons/icon-192.png') }}" alt="" width="40" height="40">
+        <div class="install-text"><b>Pasang Ojekin di HP-mu</b><small>Buka lebih cepat, tampil seperti aplikasi.</small></div>
+        <button type="button" class="btn btn-primary install-btn" hidden>Pasang</button>
+        <button type="button" class="install-close" aria-label="Tutup">✕</button>
+    </div>
+    <script src="{{ asset('js/pwa.js') }}?v=1"></script>
     @stack('scripts')
 </body>
 </html>

@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
+
+import 'screens/auth/login_screen.dart';
+import 'screens/driver/driver_home.dart';
+import 'screens/passenger/passenger_home.dart';
+import 'state/session.dart';
+import 'theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id_ID');
+  final session = Session();
+  await session.init();
+  runApp(ChangeNotifierProvider.value(value: session, child: const OjekinApp()));
+}
+
+class OjekinApp extends StatelessWidget {
+  const OjekinApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Ojekin',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const _Root(),
+    );
+  }
+}
+
+/// Pilih layar sesuai status login & peran.
+class _Root extends StatelessWidget {
+  const _Root();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<Session>();
+    if (!session.ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!session.loggedIn) return const LoginScreen();
+    // Key berbeda per pengguna supaya state lama tidak terbawa setelah ganti akun.
+    return session.user!.isDriver
+        ? DriverHome(key: ValueKey('driver-${session.user!.id}'))
+        : PassengerHome(key: ValueKey('passenger-${session.user!.id}'));
+  }
+}

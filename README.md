@@ -2,19 +2,30 @@
 
 # 🏍️ Ojekin
 
-**Aplikasi pemesanan ojek online berbasis web, terinspirasi dari layanan ride-hailing seperti GoRide.**
+**Aplikasi pemesanan ojek online — versi web (Laravel) dan aplikasi Android (Flutter) — terinspirasi dari layanan ride-hailing seperti GoRide.**
 
 Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan, lalu memantau posisi driver yang bergerak secara *real-time*. Driver menyalakan status online, menerima pesanan terdekat, dan mengantar penumpang sampai tujuan.
 
 ![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-24%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-34%20lulus-0b8a4a)
 
 </div>
 
 > Proyek portofolio. Tidak berafiliasi dengan perusahaan ride-hailing mana pun.
+
+| | Web | Android |
+|---|---|---|
+| Teknologi | Laravel 13 + Blade + Leaflet | Flutter + flutter_map |
+| Penumpang & driver | ✅ | ✅ (satu aplikasi, dua peran) |
+| Pesan, pantau driver, waktu tiba langsung | ✅ | ✅ |
+| Rating, riwayat, profil | ✅ | ✅ |
+| Login | Session (cookie) | Token Bearer (`/api/v1`) |
+
+Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan dari aplikasi Android dan driver menerimanya dari web (atau sebaliknya).
 
 ---
 
@@ -49,12 +60,39 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 - Ketuk kartu driver / penumpang saat perjalanan untuk melihat **profilnya** (rating, jumlah perjalanan, ulasan terbaru, jumlah pembatalan)
 - Profil hanya bisa dilihat oleh orang yang **pernah satu perjalanan**; email & lokasi tidak ditampilkan
 
+### 📱 Aplikasi Android (Flutter)
+- Folder [`mobile/`](mobile/README.md): **satu aplikasi untuk penumpang & driver**, tampilan menyesuaikan peran
+- Semua fitur utama web: peta OSM, cari alamat, GPS, estimasi lewat jalan, pesan, **waktu tiba langsung**, rating, riwayat, profil
+- Driver: kirim GPS otomatis atau **mode simulasi** (ketuk peta), terima pesanan, ubah status
+- Alamat server bisa diatur dari aplikasi (⚙️ di layar login) — emulator, HP di Wi-Fi yang sama, atau hosting
+- Telepon driver / penumpang langsung dari aplikasi
+
+### 🔌 API (`/api/v1`)
+- Login & daftar mengembalikan **token Bearer**; token disimpan di database dalam bentuk **hash SHA-256**
+- Logout hanya mengeluarkan **perangkat itu**; ganti password mengeluarkan **perangkat lain**
+- Endpoint pesanan memakai **controller yang sama dengan web**, jadi aturan bisnisnya tetap satu
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| POST | `/login`, `/daftar` | dapat token |
+| GET | `/me` · POST `/logout` | akun yang sedang login |
+| POST | `/penumpang/estimasi`, `/penumpang/pesan` | harga & buat pesanan |
+| GET | `/penumpang/pesanan-aktif` | pantau pesanan (polling) |
+| POST | `/penumpang/pesanan/{id}/batal`, `/nilai` | batal & rating |
+| POST | `/driver/status`, `/driver/lokasi` | online/offline & GPS |
+| GET | `/driver/pesanan` | pesanan aktif / terdekat |
+| POST | `/driver/pesanan/{id}/terima`, `/jemput`, `/selesai` | ubah status |
+| GET | `/riwayat`, `/profil`, `/pengguna/{id}`, `/rute` | riwayat, profil, rute jalan |
+
+### 🌐 Web bisa dipasang di HP (PWA)
+- Ikon di layar utama, tampil tanpa address bar, halaman offline
+
 ### 🔐 Keamanan
 - Middleware `role` → penumpang tidak bisa membuka halaman driver, dan sebaliknya
 - Harga **selalu dihitung ulang di server** (harga kiriman browser diabaikan)
 - Perubahan status memakai *conditional update* sehingga tidak bisa lompat status
 - Rating hanya untuk perjalanan **milik sendiri** yang **sudah selesai**, dan hanya **sekali** (`UPDATE … WHERE rating IS NULL`)
-- Proteksi CSRF, password di-*hash*, *rate limit* login
+- Proteksi CSRF (web), token API di-*hash*, password di-*hash*, *rate limit* login & API
 
 ---
 
@@ -62,12 +100,14 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 
 | Bagian | Teknologi |
 |---|---|
-| Backend | Laravel 13 (PHP 8.3) |
-| Tampilan | Blade + CSS biasa (mobile-first) |
+| Backend | Laravel 13 (PHP 8.3) + API JSON (`/api/v1`) |
+| Tampilan web | Blade + CSS biasa (mobile-first) + PWA |
+| Aplikasi Android | Flutter (flutter_map, geolocator, provider) |
+| Rute jalan | OSRM (data OpenStreetMap) |
 | Database | SQLite (default), bisa diganti MySQL |
 | Peta | Leaflet.js + OpenStreetMap |
 | Real-time | Polling tiap 3 detik (rencana: Laravel Reverb) |
-| Tes | PHPUnit (Feature test) |
+| Tes | PHPUnit (Feature test) + flutter_test |
 
 ---
 
@@ -117,6 +157,17 @@ Lalu jalankan `php artisan migrate --seed`.
 php artisan test
 ```
 
+### 📱 Menjalankan aplikasi Android
+```bash
+php artisan serve                    # biarkan berjalan
+
+cd mobile
+flutter create . --org com.ojekin --project-name ojekin_mobile --platforms android   # sekali saja
+flutter pub get
+flutter run                          # emulator / HP Android
+```
+Alamat server di emulator: `http://10.0.2.2:8000` (bawaan). Untuk HP asli dan membuat APK, lihat **[mobile/README.md](mobile/README.md)**.
+
 ---
 
 ## 🔄 Alur Sistem
@@ -129,14 +180,14 @@ sequenceDiagram
 
     D->>S: Online + kirim lokasi GPS (tiap 5 dtk)
     P->>S: Pilih jemput & tujuan → minta estimasi
-    S-->>P: Jarak & harga (Haversine × 1,3)
+    S-->>P: Jarak, waktu & harga (rute jalan OSRM)
     P->>S: Pesan (status: searching)
     loop tiap 3 detik
         D->>S: Ambil pesanan terdekat
     end
     D->>S: Terima pesanan (status: accepted)
     loop tiap 3 detik
-        P->>S: Cek status + posisi driver
+        P->>S: Cek status + posisi driver → hitung waktu tiba
     end
     D->>S: Penumpang dijemput (status: picked_up)
     D->>S: Selesai (status: completed)
@@ -187,6 +238,7 @@ Database menjamin hanya **satu** driver yang berhasil (baris terubah = 1). Drive
 erDiagram
     users ||--o{ rides : "memesan (passenger_id)"
     users ||--o{ rides : "mengantar (driver_id)"
+    users ||--o{ api_tokens : "login aplikasi"
 
     users {
         bigint id PK
@@ -222,6 +274,14 @@ erDiagram
         timestamp completed_at
         timestamp rated_at
     }
+
+    api_tokens {
+        bigint id PK
+        bigint user_id FK
+        string name "nama perangkat"
+        string token_hash "sha256, unik"
+        timestamp last_used_at
+    }
 ```
 
 ---
@@ -231,23 +291,32 @@ erDiagram
 ```
 app/
 ├── Http/Controllers/
-│   ├── AuthController.php        # daftar, login, logout
-│   ├── PassengerController.php   # estimasi, pesan, polling, batal
+│   ├── AuthController.php        # daftar, login, logout (web)
+│   ├── PassengerController.php   # estimasi, pesan, polling, batal, rating
 │   ├── DriverController.php      # online, lokasi, pesanan terdekat, terima, status
-│   └── HistoryController.php     # riwayat + total
+│   ├── HistoryController.php     # riwayat + total
+│   ├── ProfileController.php     # profil saya & profil publik
+│   ├── RouteController.php       # garis rute jalan
+│   └── Api/                      # login token, riwayat & profil untuk aplikasi
 ├── Http/Middleware/EnsureRole.php  # middleware "role"
-├── Models/{User,Ride}.php
-└── Services/FareCalculator.php     # Haversine & tarif
+├── Models/{User,Ride,ApiToken}.php
+└── Services/
+    ├── FareCalculator.php        # Haversine & tarif
+    └── RouteService.php          # rute jalan OSRM + cache
+routes/
+├── web.php                       # halaman web
+├── api.php                       # API /api/v1 untuk aplikasi
+└── console.php                   # php artisan ojekin:cek-rute
 public/
 ├── css/app.css
-└── js/{common,passenger,driver}.js
+├── js/{common,passenger,driver,pwa}.js
+├── manifest.webmanifest, sw.js   # PWA
+└── icons/
 resources/views/
 ├── layouts/app.blade.php
-├── auth/{login,register}.blade.php
-├── passenger/dashboard.blade.php
-├── driver/dashboard.blade.php
-└── history/index.blade.php
-tests/Feature/OjekinTest.php
+├── auth/ · passenger/ · driver/ · history/ · profile/
+mobile/                           # aplikasi Android (Flutter) → lihat mobile/README.md
+tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa
 ```
 
 ---
@@ -260,7 +329,11 @@ tests/Feature/OjekinTest.php
 - [ ] **Pembayaran** — dompet digital / payment gateway (mis. Midtrans), selain tunai
 - [x] Rute jalan sebenarnya (OSRM) menggantikan jarak garis lurus
 - [x] Rating & ulasan driver
-- [ ] Notifikasi push & PWA (bisa di-*install* di HP)
+- [x] Profil driver & penumpang
+- [x] Waktu tiba langsung (ETA)
+- [x] PWA (web bisa di-*install* di HP)
+- [x] Aplikasi Android (Flutter) + API token
+- [ ] Notifikasi push
 - [ ] Panel admin (verifikasi driver, laporan)
 
 ---

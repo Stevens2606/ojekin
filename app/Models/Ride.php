@@ -109,6 +109,8 @@ class Ride extends Model
             'rating' => $this->rating,
             'review' => $this->review,
             'can_rate' => $this->canBeRated(),
+            'created_at' => $this->created_at?->toIso8601String(),
+            'created_label' => $this->created_at?->translatedFormat('d M Y, H:i'),
         ];
     }
 }
