@@ -42,7 +42,7 @@
     <ul class="history-list">
         @foreach ($rides as $ride)
             @php $other = $isDriver ? $ride->passenger : $ride->driver; @endphp
-            <li class="history-item">
+            <li class="history-item" id="ride-{{ $ride->id }}">
                 <div class="ride-head">
                     <b>#{{ $ride->id }} · {{ $ride->created_at->translatedFormat('d M Y, H:i') }}</b>
                     <span class="status-pill status-{{ $ride->status }}">{{ $ride->statusLabel() }}</span>

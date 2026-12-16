@@ -26,6 +26,12 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => 'Email atau password salah.']);
         }
+        if ($user->isAdmin()) {
+            throw ValidationException::withMessages(['email' => 'Akun admin hanya bisa dipakai di versi web.']);
+        }
+        if ($user->isSuspended()) {
+            throw ValidationException::withMessages(['email' => 'Akunmu diblokir admin'.($user->status_reason ? ': '.$user->status_reason : '.')]);
+        }
 
         return $this->tokenResponse($user, $data['device_name'] ?? 'Aplikasi Ojekin');
     }
@@ -50,6 +56,7 @@ class AuthController extends Controller
             'email' => $data['email'],
             'phone' => trim($data['phone']),
             'role' => $data['role'],
+            'status' => $data['role'] === User::ROLE_DRIVER ? User::STATUS_PENDING : User::STATUS_ACTIVE,
             'vehicle_plate' => $data['role'] === User::ROLE_DRIVER ? strtoupper(trim($data['vehicle_plate'])) : null,
             'password' => $data['password'],
         ]);
@@ -84,6 +91,8 @@ class AuthController extends Controller
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => $user->role,
+            'status' => $user->status ?? User::STATUS_ACTIVE,
+            'status_label' => $user->statusLabel(),
             'vehicle_plate' => $user->vehicle_plate,
             'is_online' => (bool) $user->is_online,
             'lat' => $user->lat,

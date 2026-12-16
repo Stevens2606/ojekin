@@ -421,6 +421,8 @@
                     <h2 style="margin:0">Pesanan #${ride.id}</h2>
                     <span class="status-pill status-${ride.status}">${escapeHtml(ride.status_label)}</span>
                 </div>
+                ${ride.status === 'cancelled' && ride.cancelled_by === 'admin'
+                    ? `<div class="login-alert">Pesanan dibatalkan oleh admin${ride.cancel_reason ? ': ' + escapeHtml(ride.cancel_reason) : '.'}</div>` : ''}
                 ${progressSteps(ride.status)}
                 ${etaMode(ride) ? `<div id="eta-slot">${etaHtml(state.eta && state.eta.mode === etaMode(ride) ? state.eta.text : null, etaMode(ride))}</div>` : ''}
                 ${middle}
@@ -601,7 +603,12 @@
     // ---------- Mulai ----------
     if (cfg.activeRide) {
         showRide(cfg.activeRide);
-    } else if (navigator.geolocation) {
+    } else {
+        // Dari Beranda: tujuan terakhir sudah dipilih, atau langsung fokus ke kolom tujuan
+        if (cfg.prefillDest) setPoint('dest', cfg.prefillDest.lat, cfg.prefillDest.lng, cfg.prefillDest.address);
+        if (cfg.focusDest) setTimeout(() => { const el = $('dest-text'); if (el) el.focus(); }, 300);
+    }
+    if (!cfg.activeRide && navigator.geolocation) {
         // Coba langsung pakai lokasi saat ini sebagai titik jemput
         navigator.geolocation.getCurrentPosition(
             (p) => { if (!state.pickup && !state.ride) setPoint('pickup', p.coords.latitude, p.coords.longitude); },

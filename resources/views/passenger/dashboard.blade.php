@@ -76,6 +76,8 @@
 <script>
     window.OJEKIN_PASSENGER = {
         activeRide: @json($activeRide),
+        prefillDest: @json($prefillDest ?? null),
+        focusDest: @json($focusDest ?? false),
         urls: {
             quote: @json(route('passenger.quote')),
             store: @json(route('passenger.rides.store')),
@@ -85,5 +87,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/passenger.js') }}?v=8"></script>
+<script src="{{ asset('js/passenger.js') }}?v=10"></script>
 @endpush

@@ -12,12 +12,49 @@ class PassengerController extends Controller
     /** Batas jarak supaya pesanan masuk akal untuk ojek. */
     private const MAX_DISTANCE_KM = 100;
 
-    public function dashboard(Request $request)
+    /** Beranda penumpang (halaman pertama setelah login). */
+    public function home(Request $request)
+    {
+        $user = $request->user();
+        $rides = $user->ridesAsPassenger();
+        $monthStart = now()->startOfMonth();
+
+        // Tujuan terakhir yang berbeda-beda (untuk pesan ulang sekali ketuk)
+        $recentDest = (clone $rides)->whereNotNull('dest_address')->latest()->limit(30)
+            ->get(['dest_lat', 'dest_lng', 'dest_address'])
+            ->unique('dest_address')->take(4)->values();
+
+        return view('passenger.home', [
+            'activeRide' => (clone $rides)->active()->with('driver')->latest()->first(),
+            'toRate' => (clone $rides)->where('status', Ride::COMPLETED)->whereNotNull('driver_id')
+                ->whereNull('rating')->where('completed_at', '>=', now()->subDays(7))
+                ->with('driver')->latest('completed_at')->first(),
+            'recentDest' => $recentDest,
+            'month' => [
+                'trips' => (clone $rides)->where('status', Ride::COMPLETED)->where('completed_at', '>=', $monthStart)->count(),
+                'spent' => (int) (clone $rides)->where('status', Ride::COMPLETED)->where('completed_at', '>=', $monthStart)->sum('price'),
+            ],
+        ]);
+    }
+
+    /** Peta pemesanan. Bisa diisi tujuan otomatis: ?tujuan_lat=&tujuan_lng=&tujuan= */
+    public function book(Request $request)
     {
         $ride = $request->user()->ridesAsPassenger()->active()->with('driver')->latest()->first();
 
+        $prefill = null;
+        if (! $ride && is_numeric($request->query('tujuan_lat')) && is_numeric($request->query('tujuan_lng'))) {
+            $lat = (float) $request->query('tujuan_lat');
+            $lng = (float) $request->query('tujuan_lng');
+            if (abs($lat) <= 90 && abs($lng) <= 180) {
+                $prefill = ['lat' => $lat, 'lng' => $lng, 'address' => mb_substr((string) $request->query('tujuan', ''), 0, 255) ?: null];
+            }
+        }
+
         return view('passenger.dashboard', [
             'activeRide' => $ride?->toClientArray(),
+            'prefillDest' => $prefill,
+            'focusDest' => $request->query('fokus') === 'tujuan',
         ]);
     }
 
@@ -98,7 +135,7 @@ class PassengerController extends Controller
 
         $updated = Ride::whereKey($ride->id)
             ->whereIn('status', [Ride::SEARCHING, Ride::ACCEPTED])
-            ->update(['status' => Ride::CANCELLED, 'updated_at' => now()]);
+            ->update(['status' => Ride::CANCELLED, 'cancelled_by' => 'passenger', 'cancelled_at' => now(), 'updated_at' => now()]);
 
         if (! $updated) {
             return response()->json(['message' => 'Pesanan tidak bisa dibatalkan lagi.'], 409);

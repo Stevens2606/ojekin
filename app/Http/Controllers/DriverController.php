@@ -13,6 +13,32 @@ class DriverController extends Controller
     /** Radius pencarian pesanan untuk driver (km, garis lurus). */
     private const NEARBY_RADIUS_KM = 10;
 
+    /** Beranda driver: status, pendapatan, pesanan masuk. */
+    public function home(Request $request)
+    {
+        $driver = $request->user();
+        $done = $driver->ridesAsDriver()->where('status', Ride::COMPLETED);
+        $today = now()->startOfDay();
+        $week = now()->startOfWeek();
+
+        return view('driver.home', [
+            'driver' => $driver,
+            'rating' => $driver->ratingSummary(),
+            'activeRide' => $this->activeRide($driver),
+            'today' => [
+                'trips' => (clone $done)->where('completed_at', '>=', $today)->count(),
+                'earnings' => (int) (clone $done)->where('completed_at', '>=', $today)->sum('price'),
+                'km' => round((float) (clone $done)->where('completed_at', '>=', $today)->sum('distance_km'), 1),
+            ],
+            'week' => [
+                'trips' => (clone $done)->where('completed_at', '>=', $week)->count(),
+                'earnings' => (int) (clone $done)->where('completed_at', '>=', $week)->sum('price'),
+            ],
+            'recent' => (clone $done)->with('passenger')->latest('completed_at')->limit(3)->get(),
+        ]);
+    }
+
+    /** Peta kerja driver (GPS, pesanan terdekat, pesanan aktif). */
     public function dashboard(Request $request)
     {
         $driver = $request->user();
@@ -36,6 +62,11 @@ class DriverController extends Controller
         $data = $request->validate(['online' => ['required', 'boolean']]);
         $driver = $request->user();
 
+        if ($data['online'] && ! $driver->isActive()) {
+            return response()->json(['message' => $driver->isPending()
+                ? 'Akunmu masih menunggu verifikasi admin. Kamu bisa online setelah disetujui.'
+                : 'Akunmu tidak aktif.'], 403);
+        }
         if (! $data['online'] && $this->activeRide($driver)) {
             return response()->json(['message' => 'Selesaikan pesanan yang berjalan dulu sebelum offline.'], 409);
         }
@@ -90,6 +121,9 @@ class DriverController extends Controller
     {
         $driver = $request->user();
 
+        if (! $driver->isActive()) {
+            return response()->json(['message' => 'Akunmu belum diverifikasi admin.'], 403);
+        }
         if (! $driver->is_online) {
             return response()->json(['message' => 'Kamu harus online untuk menerima pesanan.'], 409);
         }
@@ -146,6 +180,30 @@ class DriverController extends Controller
         }
 
         return response()->json(['active' => $ride->fresh(['driver', 'passenger'])->toClientArray()]);
+    }
+
+    /**
+     * Khusus mode simulasi: pesanan "mencari driver" terdekat di mana pun
+     * (tanpa batas radius), supaya driver demo bisa langsung pindah ke dekatnya.
+     */
+    public function simulationTarget(Request $request)
+    {
+        abort_unless(config('ojekin.simulation'), 404);
+
+        $driver = $request->user();
+        $rides = Ride::where('status', Ride::SEARCHING)->latest()->limit(100)->get();
+        if ($rides->isEmpty()) {
+            return response()->json(['ride' => null]);
+        }
+
+        $ride = $driver->lat !== null && $driver->lng !== null
+            ? $rides->sortBy(fn (Ride $r) => FareCalculator::haversine($driver->lat, $driver->lng, $r->pickup_lat, $r->pickup_lng))->first()
+            : $rides->first();
+
+        return response()->json(['ride' => [
+            'id' => $ride->id,
+            'pickup' => ['lat' => $ride->pickup_lat, 'lng' => $ride->pickup_lng, 'address' => $ride->pickup_address],
+        ]]);
     }
 
     private function activeRide(User $driver): ?Ride

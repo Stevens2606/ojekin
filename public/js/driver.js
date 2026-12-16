@@ -1,6 +1,6 @@
 /* Halaman driver: online/offline, kirim GPS, lihat & terima pesanan, ubah status. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER;
     const POLL_MS = 3000;       // ambil daftar pesanan
     const LOCATION_MS = 5000;   // kirim lokasi GPS
@@ -107,6 +107,8 @@
     $('sim-switch').addEventListener('change', (e) => {
         state.simulation = e.target.checked;
         $('sim-banner').hidden = !state.simulation;
+        updateSimTools();
+        if (!state.simulation) stopAutoDrive();
         if (state.simulation) stopGps();
         else if (state.online || state.active) startGps();
     });
@@ -219,6 +221,8 @@
     function showActive(ride, fit = false) {
         const prev = state.active;
         state.active = ride;
+        if (!ride || (prev && (prev.id !== ride.id || prev.status !== ride.status))) stopAutoDrive();
+        setTimeout(updateSimTools, 0);
 
         if (!ride) {
             $('panel-active').hidden = true;
@@ -229,7 +233,7 @@
             etaState = null;
             zoomBar.refresh();
             if (prev) {
-                toast('Pesanan dibatalkan oleh penumpang.', true);
+                toast('Pesanan sudah dibatalkan (oleh penumpang atau admin).', true);
             }
             return;
         }
@@ -325,6 +329,114 @@
         } catch (e) { /* coba lagi nanti */ }
     }
     setInterval(poll, POLL_MS);
+
+    // ---------- Alat simulasi: pindah ke dekat pesanan & jalan otomatis ----------
+    const BASE_KMH = 30;          // kecepatan motor di kota
+    const TICK_MS = 500;          // gerakan marker
+    const SEND_EVERY_MS = 2000;   // kirim lokasi ke server saat jalan otomatis
+    const drive = { timer: null, path: null, cum: null, total: 0, done: 0, lastSend: 0, target: null };
+
+    function updateSimTools() {
+        const box = $('sim-tools');
+        if (!box) return;
+        box.hidden = !state.simulation;
+        if (!state.simulation) return;
+        const r = state.active;
+        $('sim-jump').hidden = !!r;
+        $('sim-drive').hidden = !r;
+        if (r) {
+            const label = r.status === 'accepted' ? 'titik jemput' : 'tujuan';
+            $('sim-go').textContent = drive.timer ? '⏸ Berhenti' : `▶ Jalan otomatis ke ${label}`;
+        }
+        if (!drive.timer) {
+            $('sim-status').textContent = r
+                ? 'Motor akan mengikuti rute jalan. Penumpang melihat posisi & waktu tibanya berkurang.'
+                : 'Klik peta untuk menggeser posisi, atau pindah langsung ke dekat pesanan.';
+        }
+    }
+
+    $('sim-jump') && $('sim-jump').addEventListener('click', async () => {
+        if (!cfg.urls.simTarget) return;
+        if (!state.online) return toast('Nyalakan status Online dulu.', true);
+        try {
+            const res = await api(cfg.urls.simTarget);
+            if (!res.ride) return toast('Belum ada pesanan yang mencari driver. Pesan dulu dari akun penumpang.', true);
+            // Taruh motor ±700 m dari titik jemput supaya ada jarak untuk dijemput
+            const p = res.ride.pickup;
+            state.pos = { lat: p.lat + 0.005, lng: p.lng + 0.003 };
+            drawMe();
+            map.setView([state.pos.lat, state.pos.lng], 15);
+            await sendLocation(true);
+            toast(`Pindah ke dekat pesanan #${res.ride.id}. Sebentar lagi pesanan muncul di daftar.`);
+            poll();
+        } catch (e) {
+            toast(e.message, true);
+        }
+    });
+
+    $('sim-go') && $('sim-go').addEventListener('click', () => {
+        if (drive.timer) { stopAutoDrive(); toast('Jalan otomatis dihentikan.'); }
+        else startAutoDrive();
+    });
+
+    async function startAutoDrive() {
+        const r = state.active;
+        if (!r || !state.pos) return;
+        const target = r.status === 'accepted' ? r.pickup : r.dest;
+        if (distKm(state.pos, target) < 0.03) return toast('Kamu sudah di lokasi.');
+
+        $('sim-status').textContent = 'Mengambil rute jalan…';
+        const route = await fetchRoute(state.pos, target);
+        if (state.active !== r && (!state.active || state.active.id !== r.id)) return;
+
+        const pts = (route && route.coords && route.coords.length > 1)
+            ? route.coords.map(([lat, lng]) => ({ lat, lng }))
+            : [state.pos, { lat: target.lat, lng: target.lng }];
+        pts[0] = { ...state.pos };
+        pts.push({ lat: target.lat, lng: target.lng });
+
+        const cum = [0];
+        for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + distKm(pts[i - 1], pts[i]));
+        Object.assign(drive, { path: pts, cum, total: cum[cum.length - 1], done: 0, lastSend: 0, target: r.status });
+
+        drive.timer = setInterval(stepAutoDrive, TICK_MS);
+        updateSimTools();
+    }
+
+    function stepAutoDrive() {
+        const speed = BASE_KMH * Number($('sim-speed').value || 1);      // km/jam
+        drive.done = Math.min(drive.total, drive.done + speed * (TICK_MS / 3600000));
+
+        // Cari segmen tempat motor berada sekarang, lalu interpolasi
+        let i = 1;
+        while (i < drive.cum.length - 1 && drive.cum[i] < drive.done) i++;
+        const a = drive.path[i - 1], b = drive.path[i];
+        const seg = drive.cum[i] - drive.cum[i - 1] || 1;
+        const t = Math.max(0, Math.min(1, (drive.done - drive.cum[i - 1]) / seg));
+        state.pos = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t };
+        drawMe();
+
+        const left = drive.total - drive.done;
+        $('sim-status').textContent = `Jalan otomatis ${$('sim-speed').value}× · sisa ${left < 1 ? Math.round(left * 1000) + ' m' : left.toFixed(1).replace('.', ',') + ' km'}`;
+
+        const now = Date.now();
+        if (now - drive.lastSend >= SEND_EVERY_MS || left <= 0) {
+            drive.lastSend = now;
+            sendLocation(true);
+        }
+
+        if (left <= 0) {
+            const wasPickup = drive.target === 'accepted';
+            stopAutoDrive();
+            toast(wasPickup ? 'Sampai di titik jemput 📍 Tekan "Penumpang sudah dijemput".' : 'Sampai di tujuan 🏁 Tekan "Selesaikan perjalanan".');
+        }
+    }
+
+    function stopAutoDrive() {
+        if (drive.timer) clearInterval(drive.timer);
+        drive.timer = null;
+        updateSimTools();
+    }
 
     // ---------- Mulai ----------
     if (cfg.activeRide) showActive(cfg.activeRide, true);

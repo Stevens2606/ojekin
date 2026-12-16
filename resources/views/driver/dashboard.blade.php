@@ -33,10 +33,36 @@
         </label>
     </div>
 
+    @if (auth()->user()->isPending())
+        <div class="verify-banner">
+            <b>🛂 Akunmu sedang diverifikasi admin.</b>
+            <span>Kamu bisa online dan menerima pesanan setelah disetujui. Coba muat ulang halaman ini nanti.</span>
+        </div>
+    @endif
+
     <label class="sim-toggle">
         <input type="checkbox" id="sim-switch">
         Mode simulasi (geser posisi dengan klik peta, untuk tes di laptop)
     </label>
+
+    @if (config('ojekin.simulation'))
+        {{-- Alat bantu simulasi (muncul saat Mode simulasi dicentang) --}}
+        <div class="sim-tools" id="sim-tools" hidden>
+            <button type="button" class="btn btn-sm" id="sim-jump">📍 Pindah ke dekat pesanan</button>
+            <div class="sim-drive" id="sim-drive" hidden>
+                <button type="button" class="btn btn-sm btn-primary" id="sim-go">▶ Jalan otomatis</button>
+                <label class="sim-speed">Kecepatan
+                    <select id="sim-speed">
+                        <option value="1">1× (±30 km/jam)</option>
+                        <option value="5" selected>5×</option>
+                        <option value="10">10×</option>
+                        <option value="20">20×</option>
+                    </select>
+                </label>
+            </div>
+            <small class="muted" id="sim-status">Klik peta untuk menggeser posisi, atau pakai tombol di atas.</small>
+        </div>
+    @endif
 
     <div id="panel-active" hidden></div>
 
@@ -56,6 +82,7 @@
         urls: {
             status: @json(route('driver.status')),
             location: @json(route('driver.location')),
+            simTarget: @json(config('ojekin.simulation') ? route('driver.simulation.target') : null),
             feed: @json(route('driver.feed')),
             accept: @json(url('/driver/pesanan/__ID__/terima')),
             pickup: @json(url('/driver/pesanan/__ID__/jemput')),
@@ -63,5 +90,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/driver.js') }}?v=7"></script>
+<script src="{{ asset('js/driver.js') }}?v=9"></script>
 @endpush

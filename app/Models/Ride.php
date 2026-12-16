@@ -32,6 +32,7 @@ class Ride extends Model
         'distance_km', 'price', 'status',
         'accepted_at', 'picked_up_at', 'completed_at',
         'rating', 'review', 'rated_at',
+        'cancelled_by', 'cancel_reason', 'cancelled_at',
     ];
 
     /** Batas panjang ulasan (sama dengan kolom database). */
@@ -48,6 +49,7 @@ class Ride extends Model
             'price' => 'integer',
             'rating' => 'integer',
             'rated_at' => 'datetime',
+            'cancelled_at' => 'datetime',
             'accepted_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -62,6 +64,11 @@ class Ride extends Model
     public function driver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'driver_id');
+    }
+
+    public function isActive(): bool
+    {
+        return in_array($this->status, self::ACTIVE_STATUSES, true);
     }
 
     public function scopeActive(Builder $query): Builder
@@ -109,6 +116,8 @@ class Ride extends Model
             'rating' => $this->rating,
             'review' => $this->review,
             'can_rate' => $this->canBeRated(),
+            'cancelled_by' => $this->cancelled_by,
+            'cancel_reason' => $this->cancel_reason,
             'created_at' => $this->created_at?->toIso8601String(),
             'created_label' => $this->created_at?->translatedFormat('d M Y, H:i'),
         ];

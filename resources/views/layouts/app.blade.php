@@ -23,7 +23,7 @@
     <title>@yield('title', 'Ojekin') · Ojekin</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=12">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=16">
 </head>
 <body class="@yield('body_class')">
     <header class="topbar">
@@ -37,20 +37,37 @@
                     ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
             @endphp
             <nav class="topnav">
-                <a href="{{ $me->homeRoute() }}"
-                   class="{{ request()->routeIs('passenger.dashboard', 'driver.dashboard') ? 'active' : '' }}">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                    <span>Beranda</span>
-                </a>
-                <a href="{{ route('history') }}" class="{{ request()->routeIs('history') ? 'active' : '' }}">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                    <span>Riwayat</span>
-                </a>
+                @if ($me->isAdmin())
+                    @php $pendingDrivers = \App\Models\User::where('role', 'driver')->where('status', 'pending')->count(); @endphp
+                    <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zm10 7h6v-9h-6zM4 20h6v-4H4zm10-13h6V4h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                        <span>Dasbor</span>
+                    </a>
+                    <a href="{{ route('admin.users') }}" class="{{ request()->routeIs('admin.users*') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.7 2.6 3 5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        <span>Pengguna</span>
+                        @if ($pendingDrivers > 0) <span class="nav-badge" title="Driver menunggu verifikasi">{{ $pendingDrivers }}</span> @endif
+                    </a>
+                    <a href="{{ route('admin.rides') }}" class="{{ request()->routeIs('admin.rides*') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9h6M9 13h6M9 17h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        <span>Pesanan</span>
+                    </a>
+                @else
+                    <a href="{{ $me->homeRoute() }}"
+                       class="{{ request()->routeIs('passenger.dashboard', 'driver.dashboard', 'passenger.book', 'driver.map') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                        <span>Beranda</span>
+                    </a>
+                    <a href="{{ route('history') }}" class="{{ request()->routeIs('history') ? 'active' : '' }}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        <span>Riwayat</span>
+                    </a>
+                @endif
                 <a href="{{ route('profile') }}" class="user-chip {{ request()->routeIs('profile') ? 'active' : '' }}" title="Profil saya">
                     <span class="user-avatar">{{ $initials }}</span>
                     <span class="user-meta">
                         <b>{{ \Illuminate\Support\Str::limit($me->name, 18) }}</b>
-                        <small>{{ $me->isDriver() ? 'Driver' : 'Penumpang' }} · Profil</small>
+                        <small>{{ $me->roleLabel() }} · Profil</small>
                     </span>
                 </a>
                 <form method="POST" action="{{ route('logout') }}" class="inline">
@@ -79,7 +96,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="{{ asset('js/common.js') }}?v=9"></script>
+    <script src="{{ asset('js/common.js') }}?v=11"></script>
     {{-- Banner "Pasang Ojekin" (muncul otomatis bila browser mendukung) --}}
     <div class="install-banner" id="install-banner" role="dialog" aria-label="Pasang aplikasi Ojekin" hidden>
         <img src="{{ asset('icons/icon-192.png') }}" alt="" width="40" height="40">

@@ -11,7 +11,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-34%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-51%20lulus-0b8a4a)
 
 </div>
 
@@ -32,6 +32,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 ## ✨ Fitur
 
 ### 🧍 Penumpang
+- **Beranda** setelah login: kotak "Mau ke mana?", menu layanan (Ride; Send & Food segera), kartu pesanan berjalan, pengingat rating, **tujuan terakhir** (pesan lagi sekali ketuk), ringkasan bulan ini
 - Daftar & login sebagai **penumpang**
 - Pilih **titik jemput** dan **tujuan** dengan **mengetik alamat** (saran otomatis), klik peta, geser penanda, atau tombol **GPS**
 - Alamat otomatis dari koordinat (OpenStreetMap Nominatim)
@@ -45,6 +46,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 - Lihat **rating rata-rata driver** sebelum dan selama perjalanan
 
 ### 🏍️ Driver
+- **Beranda driver**: saklar online besar, pendapatan & perjalanan hari ini/minggu ini, rating, **pesanan masuk** (bisa langsung diterima), perjalanan terakhir; peta kerja terpisah di `/driver/peta`
 - Daftar sebagai **driver** dengan plat nomor kendaraan
 - Tombol **online / offline**
 - Mengirim **lokasi GPS tiap 5 detik**
@@ -59,6 +61,16 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 - Halaman **Profil saya**: statistik, ulasan (driver), ubah nama / no. HP / plat, dan ganti password
 - Ketuk kartu driver / penumpang saat perjalanan untuk melihat **profilnya** (rating, jumlah perjalanan, ulasan terbaru, jumlah pembatalan)
 - Profil hanya bisa dilihat oleh orang yang **pernah satu perjalanan**; email & lokasi tidak ditampilkan
+
+### 🛡️ Panel admin (web)
+- **Dasbor**: pendapatan hari ini & bulan ini, pesanan hari ini, pesanan berjalan, driver online, grafik 14 hari, **peta langsung** driver & pesanan (diperbarui tiap 10 detik)
+- **Verifikasi driver**: driver yang baru daftar berstatus *menunggu verifikasi* dan **tidak bisa online** sampai disetujui admin; admin bisa **menyetujui** atau **menolak** (dengan alasan)
+- **Kelola pengguna**: cari & filter (peran, status), detail (statistik, ulasan, riwayat pesanan), **blokir / aktifkan kembali** akun — akun yang diblokir langsung dikeluarkan dari web & aplikasi
+- **Kelola pesanan**: filter status, tanggal & kata kunci, detail dengan peta & **linimasa**, **batalkan pesanan macet** (alasan terlihat oleh penumpang)
+
+### 🧪 Mode simulasi (untuk tes & demo)
+- Driver bisa **pindah ke dekat pesanan** mana pun dan **jalan otomatis** mengikuti rute jalan (1× / 5× / 10× / 20×), sehingga alur jemput → antar & waktu tiba bisa dicoba tanpa bergerak sungguhan
+- Matikan di server sungguhan dengan `OJEKIN_SIMULATION=false`
 
 ### 📱 Aplikasi Android (Flutter)
 - Folder [`mobile/`](mobile/README.md): **satu aplikasi untuk penumpang & driver**, tampilan menyesuaikan peran
@@ -137,6 +149,9 @@ Buka **http://localhost:8000**
 |---|---|---|
 | Penumpang | `penumpang@demo.test` | `password` |
 | Driver | `driver@demo.test` | `password` |
+| Admin | `admin@demo.test` | `password` |
+
+> Akun admin hanya bisa dipakai di versi web (`/admin`).
 
 > 💡 **Tips tes di satu laptop:** buka penumpang di jendela biasa dan driver di jendela **Incognito** (atau browser lain), supaya bisa login dua akun sekaligus. Di halaman driver, nyalakan **Online** dan **Mode simulasi**, lalu klik-klik peta untuk "menyetir" motor.
 
@@ -245,7 +260,9 @@ erDiagram
         string name
         string email
         string password
-        string role "passenger | driver"
+        string role "passenger | driver | admin"
+        string status "active | pending | suspended"
+        string status_reason "alasan ditolak/diblokir"
         string phone
         string vehicle_plate "khusus driver"
         boolean is_online
@@ -269,6 +286,8 @@ erDiagram
         tinyint rating "1-5, nullable"
         string review "nullable, maks. 500"
         string status
+        string cancelled_by "passenger | admin"
+        string cancel_reason
         timestamp accepted_at
         timestamp picked_up_at
         timestamp completed_at
@@ -297,8 +316,11 @@ app/
 │   ├── HistoryController.php     # riwayat + total
 │   ├── ProfileController.php     # profil saya & profil publik
 │   ├── RouteController.php       # garis rute jalan
+│   ├── Admin/                    # dasbor, kelola pengguna & pesanan
 │   └── Api/                      # login token, riwayat & profil untuk aplikasi
-├── Http/Middleware/EnsureRole.php  # middleware "role"
+├── Http/Middleware/
+│   ├── EnsureRole.php            # middleware "role"
+│   └── EnsureAccountActive.php   # akun diblokir langsung dikeluarkan
 ├── Models/{User,Ride,ApiToken}.php
 └── Services/
     ├── FareCalculator.php        # Haversine & tarif
@@ -314,9 +336,9 @@ public/
 └── icons/
 resources/views/
 ├── layouts/app.blade.php
-├── auth/ · passenger/ · driver/ · history/ · profile/
+├── auth/ · passenger/ · driver/ · history/ · profile/ · admin/
 mobile/                           # aplikasi Android (Flutter) → lihat mobile/README.md
-tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa
+tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa, Simulation, Admin
 ```
 
 ---
@@ -334,7 +356,9 @@ tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa
 - [x] PWA (web bisa di-*install* di HP)
 - [x] Aplikasi Android (Flutter) + API token
 - [ ] Notifikasi push
-- [ ] Panel admin (verifikasi driver, laporan)
+- [x] Panel admin tahap 1 (dasbor, verifikasi driver, kelola pengguna & pesanan)
+- [ ] Panel admin tahap 2 (laporan, ekspor Excel/CSV, pengaturan tarif)
+- [x] Mode simulasi (pindah ke dekat pesanan, jalan otomatis)
 
 ---
 

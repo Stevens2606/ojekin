@@ -1,0 +1,106 @@
+/* Beranda driver: online/offline, kirim GPS selama online, pesanan masuk + terima. */
+(function () {
+    const { api, toast, escapeHtml, rupiah } = window.Ojekin;
+    const cfg = window.OJEKIN_DRIVER_HOME;
+    const $ = (id) => document.getElementById(id);
+    let online = cfg.online;
+    let gpsWatch = null;
+    let lastSent = 0;
+    let busy = false;
+
+    function setOnlineUi() {
+        $('status-title').textContent = online ? 'Kamu sedang online' : 'Kamu sedang offline';
+        $('status-sub').textContent = online ? 'Pesanan terdekat akan muncul di bawah.' : 'Nyalakan untuk mulai menerima pesanan.';
+        document.querySelector('.home-hero').classList.toggle('is-online', online);
+        if (!online && $('incoming-list')) {
+            $('incoming-list').innerHTML = '';
+            $('incoming-empty').hidden = false;
+            $('incoming-empty').textContent = 'Nyalakan status online untuk melihat pesanan masuk.';
+        }
+    }
+
+    $('online-switch').addEventListener('change', async (e) => {
+        const want = e.target.checked;
+        e.target.disabled = true;
+        try {
+            const res = await api(cfg.urls.status, 'POST', { online: want });
+            online = res.is_online;
+            setOnlineUi();
+            if (online) { startGps(); poll(); toast('Kamu online. Semangat narik! 🏍️'); }
+            else stopGps();
+        } catch (err) {
+            e.target.checked = !want;
+            toast(err.message, true);
+        } finally {
+            e.target.disabled = false;
+        }
+    });
+
+    // GPS: kirim posisi paling sering tiap 10 detik selama online
+    function startGps() {
+        if (gpsWatch !== null || !navigator.geolocation) return;
+        gpsWatch = navigator.geolocation.watchPosition((p) => {
+            const now = Date.now();
+            if (now - lastSent < 10000) return;
+            lastSent = now;
+            api(cfg.urls.location, 'POST', { lat: p.coords.latitude, lng: p.coords.longitude }).catch(() => {});
+        }, () => { /* tanpa GPS tetap pakai lokasi terakhir; untuk tes pakai Mode simulasi di peta kerja */ },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    }
+    function stopGps() {
+        if (gpsWatch !== null) navigator.geolocation.clearWatch(gpsWatch);
+        gpsWatch = null;
+    }
+
+    function render(list) {
+        const ul = $('incoming-list');
+        if (!ul) return;
+        $('incoming-empty').hidden = list.length > 0;
+        $('incoming-empty').textContent = 'Menunggu pesanan dalam radius 10 km…';
+        ul.innerHTML = list.map(r => `
+            <li class="incoming">
+                <div class="incoming-top">
+                    <b>${escapeHtml(r.passenger ? r.passenger.name : 'Penumpang')}</b>
+                    <span class="incoming-price">${escapeHtml(r.price_label || rupiah(r.price))}</span>
+                </div>
+                <div class="route-lines">
+                    <div><span class="dot pickup"></span> ${escapeHtml(r.pickup.address || 'Titik jemput')}</div>
+                    <div><span class="dot dest"></span> ${escapeHtml(r.dest.address || 'Tujuan')}</div>
+                </div>
+                <div class="incoming-foot">
+                    <small class="muted">${r.distance_to_pickup_km !== null ? `📍 ${String(r.distance_to_pickup_km).replace('.', ',')} km darimu · ` : ''}${String(r.distance_km).replace('.', ',')} km perjalanan</small>
+                    <button type="button" class="btn btn-primary btn-sm" data-accept="${r.id}">Terima</button>
+                </div>
+            </li>`).join('');
+    }
+
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-accept]');
+        if (!btn || busy) return;
+        busy = true;
+        btn.disabled = true;
+        btn.textContent = 'Menerima…';
+        try {
+            await api(cfg.urls.accept.replace('__ID__', btn.dataset.accept), 'POST');
+            toast('Pesanan diterima! Membuka peta…');
+            window.location.href = cfg.urls.map;
+        } catch (err) {
+            toast(err.message, true);
+            busy = false;
+            poll();
+        }
+    });
+
+    async function poll() {
+        if (!online || cfg.hasActive || document.hidden) return;
+        try {
+            const res = await api(cfg.urls.feed);
+            if (res.active) { window.location.href = cfg.urls.map; return; }
+            render(res.nearby || []);
+        } catch (e) { /* coba lagi */ }
+    }
+
+    setOnlineUi();
+    if (online) { startGps(); poll(); }
+    setInterval(poll, 4000);
+})();

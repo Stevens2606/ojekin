@@ -29,7 +29,8 @@ window.Ojekin = (function () {
     let toastTimer;
     function toast(message, isError = false) {
         const el = document.getElementById('toast');
-        el.textContent = message;
+        const text = String(message ?? '').trim();
+        el.textContent = text || (isError ? 'Terjadi kesalahan. Coba lagi sebentar.' : 'Berhasil.');
         el.classList.toggle('error', isError);
         el.hidden = false;
         clearTimeout(toastTimer);
@@ -439,5 +440,5 @@ window.Ojekin = (function () {
         if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showProfile(el.dataset.profileId); }
     });
 
-    return { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm };
+    return { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute };
 })();

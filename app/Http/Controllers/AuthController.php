@@ -26,9 +26,20 @@ class AuthController extends Controller
             return back()->withErrors(['email' => 'Email atau password salah.'])->onlyInput('email');
         }
 
+        $user = Auth::user();
+        if ($user->isSuspended()) {
+            Auth::logout();
+
+            return back()->withErrors(['email' => 'Akunmu diblokir admin'.($user->status_reason ? ': '.$user->status_reason : '.')])->onlyInput('email');
+        }
+
         $request->session()->regenerate();
 
-        return redirect()->intended(Auth::user()->homeRoute());
+        if ($user->isPending()) {
+            return redirect($user->homeRoute())->with('success', 'Akun driver-mu masih menunggu verifikasi admin.');
+        }
+
+        return redirect()->intended($user->homeRoute());
     }
 
     public function showRegister()
@@ -51,8 +62,11 @@ class AuthController extends Controller
 
         if ($data['role'] !== User::ROLE_DRIVER) {
             $data['vehicle_plate'] = null;
+            $data['status'] = User::STATUS_ACTIVE;
         } else {
             $data['vehicle_plate'] = strtoupper($data['vehicle_plate']);
+            // Driver baru harus diverifikasi admin sebelum bisa menerima pesanan.
+            $data['status'] = User::STATUS_PENDING;
         }
 
         $user = User::create($data);
@@ -60,7 +74,9 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect($user->homeRoute())->with('success', 'Selamat datang di Ojekin, '.$user->name.'!');
+        return redirect($user->homeRoute())->with('success', $user->isPending()
+            ? 'Pendaftaran berhasil! Akun driver-mu sedang diverifikasi admin. Kamu bisa online setelah disetujui.'
+            : 'Selamat datang di Ojekin, '.$user->name.'!');
     }
 
     public function logout(Request $request)

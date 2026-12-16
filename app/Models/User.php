@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'phone', 'vehicle_plate', 'is_online', 'lat', 'lng', 'location_updated_at'])]
+#[Fillable(['name', 'email', 'password', 'role', 'status', 'status_reason', 'status_changed_at', 'phone', 'vehicle_plate', 'is_online', 'lat', 'lng', 'location_updated_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -19,6 +19,11 @@ class User extends Authenticatable
 
     public const ROLE_PASSENGER = 'passenger';
     public const ROLE_DRIVER = 'driver';
+    public const ROLE_ADMIN = 'admin';
+
+    public const STATUS_ACTIVE = 'active';
+    public const STATUS_PENDING = 'pending';      // driver baru, menunggu verifikasi admin
+    public const STATUS_SUSPENDED = 'suspended';  // diblokir admin
 
     protected function casts(): array
     {
@@ -29,12 +34,66 @@ class User extends Authenticatable
             'lat' => 'float',
             'lng' => 'float',
             'location_updated_at' => 'datetime',
+            'status_changed_at' => 'datetime',
         ];
     }
 
     public function apiTokens(): HasMany
     {
         return $this->hasMany(ApiToken::class);
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isActive(): bool
+    {
+        return ($this->status ?? self::STATUS_ACTIVE) === self::STATUS_ACTIVE;
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === self::STATUS_PENDING;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->status === self::STATUS_SUSPENDED;
+    }
+
+    public function roleLabel(): string
+    {
+        return match ($this->role) {
+            self::ROLE_ADMIN => 'Admin',
+            self::ROLE_DRIVER => 'Driver',
+            default => 'Penumpang',
+        };
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->status) {
+            self::STATUS_PENDING => 'Menunggu verifikasi',
+            self::STATUS_SUSPENDED => 'Diblokir',
+            default => 'Aktif',
+        };
+    }
+
+    /** Ubah status akun (dipakai admin). Driver yang tidak aktif otomatis offline. */
+    public function setAccountStatus(string $status, ?string $reason = null): void
+    {
+        $this->forceFill([
+            'status' => $status,
+            'status_reason' => $reason,
+            'status_changed_at' => now(),
+            'is_online' => $status === self::STATUS_ACTIVE ? $this->is_online : false,
+        ])->save();
+
+        if ($status === self::STATUS_SUSPENDED) {
+            $this->apiTokens()->delete(); // keluarkan dari aplikasi mobile
+        }
     }
 
     public function isDriver(): bool
@@ -166,6 +225,10 @@ class User extends Authenticatable
     /** URL dashboard sesuai peran. */
     public function homeRoute(): string
     {
-        return $this->isDriver() ? route('driver.dashboard') : route('passenger.dashboard');
+        return match ($this->role) {
+            self::ROLE_ADMIN => route('admin.dashboard'),
+            self::ROLE_DRIVER => route('driver.dashboard'),
+            default => route('passenger.dashboard'),
+        };
     }
 }

@@ -24,7 +24,7 @@ Route::prefix('v1')->name('api.')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
     Route::post('/daftar', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register');
 
-    Route::middleware(['auth:api', 'throttle:120,1'])->group(function () {
+    Route::middleware(['auth:api', 'active', 'throttle:120,1'])->group(function () {
         Route::get('/me', [AuthController::class, 'me'])->name('me');
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
@@ -50,6 +50,7 @@ Route::prefix('v1')->name('api.')->group(function () {
         Route::middleware('role:driver')->prefix('driver')->name('driver.')->group(function () {
             Route::post('/status', [DriverController::class, 'toggleOnline'])->name('status');
             Route::post('/lokasi', [DriverController::class, 'updateLocation'])->name('location');
+            Route::get('/simulasi/pesanan-terdekat', [DriverController::class, 'simulationTarget'])->name('simulation.target');
             Route::get('/pesanan', [DriverController::class, 'feed'])->name('feed');
             Route::post('/pesanan/{ride}/terima', [DriverController::class, 'accept'])->name('rides.accept');
             Route::post('/pesanan/{ride}/jemput', [DriverController::class, 'pickup'])->name('rides.pickup');
