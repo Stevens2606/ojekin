@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Payment\RidePayment;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -33,6 +35,8 @@ class Ride extends Model
         'accepted_at', 'picked_up_at', 'completed_at',
         'rating', 'review', 'rated_at',
         'cancelled_by', 'cancel_reason', 'cancelled_at',
+        'pickup_eta_at', 'arrived_at', 'cancel_fee', 'extra_fee',
+        'payment_method', 'commission', 'driver_earning', 'paid_at',
     ];
 
     /** Batas panjang ulasan (sama dengan kolom database). */
@@ -50,6 +54,13 @@ class Ride extends Model
             'rating' => 'integer',
             'rated_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'pickup_eta_at' => 'datetime',
+            'arrived_at' => 'datetime',
+            'cancel_fee' => 'integer',
+            'extra_fee' => 'integer',
+            'commission' => 'integer',
+            'driver_earning' => 'integer',
+            'paid_at' => 'datetime',
             'accepted_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -64,6 +75,23 @@ class Ride extends Model
     public function driver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'driver_id');
+    }
+
+    public function messages(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(RideMessage::class);
+    }
+
+    /** Penumpang atau driver pesanan ini. */
+    public function hasParticipant(User $user): bool
+    {
+        return $user->id === $this->passenger_id || ($this->driver_id !== null && $user->id === $this->driver_id);
+    }
+
+    /** Chat bisa dikirim setelah ada driver dan selama perjalanan belum selesai. */
+    public function chatOpen(): bool
+    {
+        return $this->driver_id !== null && in_array($this->status, [self::ACCEPTED, self::PICKED_UP], true);
     }
 
     public function isActive(): bool
@@ -84,6 +112,10 @@ class Ride extends Model
 
     public function statusLabel(): string
     {
+        if ($this->status === self::ACCEPTED && $this->arrived_at) {
+            return 'Driver sudah tiba di titik jemput';
+        }
+
         return self::STATUS_LABELS[$this->status] ?? $this->status;
     }
 
@@ -118,6 +150,18 @@ class Ride extends Model
             'can_rate' => $this->canBeRated(),
             'cancelled_by' => $this->cancelled_by,
             'cancel_reason' => $this->cancel_reason,
+            'cancel_fee' => (int) $this->cancel_fee,
+            'extra_fee' => (int) $this->extra_fee,
+            'payment_method' => $this->payment_method ?? RidePayment::CASH,
+            'payment_label' => RidePayment::LABELS[$this->payment_method ?? RidePayment::CASH] ?? 'Tunai',
+            'paid' => $this->paid_at !== null,
+            'commission' => (int) $this->commission,
+            'driver_earning' => (int) $this->driver_earning,
+            'driver_earning_label' => Money::rupiah((int) $this->driver_earning),
+            'arrived' => $this->arrived_at !== null,
+            'arrived_at' => $this->arrived_at?->toIso8601String(),
+            'wait_seconds_left' => \App\Services\CancellationPolicy::waitSecondsLeft($this),
+            'cancel_policy' => \App\Services\CancellationPolicy::forPassenger($this),
             'created_at' => $this->created_at?->toIso8601String(),
             'created_label' => $this->created_at?->translatedFormat('d M Y, H:i'),
         ];

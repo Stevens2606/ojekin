@@ -18,12 +18,21 @@ import '../../widgets/map_widgets.dart';
 import '../../widgets/profile_sheet.dart';
 import '../account/history_screen.dart';
 import '../account/profile_screen.dart';
+import '../account/wallet_screen.dart';
+import '../chat/chat_screen.dart';
 import 'rating_form.dart';
 
 enum PointType { pickup, dest }
 
+/// Peta pemesanan (dibuka dari Beranda).
 class PassengerHome extends StatefulWidget {
-  const PassengerHome({super.key});
+  const PassengerHome({super.key, this.prefillDest, this.focusDest = false});
+
+  /// Tujuan yang sudah dipilih dari Beranda ("Pesan lagi").
+  final Place? prefillDest;
+
+  /// Langsung fokus ke kolom tujuan ("Mau ke mana?").
+  final bool focusDest;
 
   @override
   State<PassengerHome> createState() => _PassengerHomeState();
@@ -47,6 +56,7 @@ class _PassengerHomeState extends State<PassengerHome> {
   List<Place> suggestions = [];
   Timer? _searchDebounce;
   Quote? quote;
+  String payMethod = 'cash';
   bool quoting = false;
   int _quoteSeq = 0;
   List<LatLng> mainRoute = [];
@@ -57,6 +67,20 @@ class _PassengerHomeState extends State<PassengerHome> {
   Timer? _poll;
   Eta? eta;
   bool _arrivedNotified = false;
+
+  // Chat dengan driver
+  late final ChatWatcher chat = ChatWatcher(api, onChange: (n, from) {
+    if (!mounted) return;
+    setState(() => chatUnread = n);
+    if (from != null) toast(context, '💬 Pesan baru dari $from');
+  });
+  int chatUnread = 0;
+  static const _quickReplies = [
+    'Saya sudah di titik jemput',
+    'Mohon tunggu sebentar ya',
+    'Lokasi saya sesuai titik di peta',
+    'Terima kasih!',
+  ];
 
   static const _fallbackCenter = LatLng(-6.1754, 106.8272); // Monas
 
@@ -75,6 +99,7 @@ class _PassengerHomeState extends State<PassengerHome> {
   @override
   void dispose() {
     _poll?.cancel();
+    chat.stop();
     _searchDebounce?.cancel();
     _pickupCtrl.dispose();
     _destCtrl.dispose();
@@ -95,6 +120,14 @@ class _PassengerHomeState extends State<PassengerHome> {
       }
     } catch (e) {
       if (mounted) toast(context, errorText(e), error: true);
+    }
+    final pre = widget.prefillDest;
+    if (pre != null) {
+      await _setPoint(PointType.dest, pre.point, address: pre.address);
+      if (mounted) setState(() => active = PointType.pickup);
+    } else if (widget.focusDest && mounted) {
+      setState(() => active = PointType.dest);
+      _destFocus.requestFocus();
     }
     _useGps(silent: true);
   }
@@ -213,7 +246,7 @@ class _PassengerHomeState extends State<PassengerHome> {
     if (pickup == null || dest == null || quote == null) return;
     setState(() => ordering = true);
     try {
-      final res = await api.post('/penumpang/pesan', _coords());
+      final res = await api.post('/penumpang/pesan', {..._coords(), 'payment_method': payMethod});
       if (!mounted) return;
       _showRide(Ride.fromJson(Map<String, dynamic>.from(res['ride'])));
       toast(context, 'Pesanan dibuat, mencari driver terdekat…');
@@ -227,29 +260,149 @@ class _PassengerHomeState extends State<PassengerHome> {
   Future<void> _cancel() async {
     final r = ride;
     if (r == null) return;
-    final ok = await showDialog<bool>(
+    final p = r.cancelPolicy;
+    final free = p?.free ?? true;
+    String? reason;
+    final note = TextEditingController();
+    final ok = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Batalkan pesanan?'),
-        content: const Text('Driver yang sudah menerima pesanan akan diberi tahu.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ya, batalkan', style: TextStyle(color: OjColors.red)),
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              const Text('Batalkan pesanan?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: free ? OjColors.greenSoft : const Color(0xFFFDECEC),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(free ? '✓ Pembatalan gratis' : '⚠️ Dikenai biaya ${rupiah(p!.fee)}',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: free ? OjColors.greenDark : const Color(0xFF9B1C1C))),
+                  if ((p?.reason ?? '').isNotEmpty)
+                    Text(p!.reason, style: TextStyle(fontSize: 13, color: free ? OjColors.greenDark : const Color(0xFF9B1C1C))),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              const Text('Kenapa kamu membatalkan?', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              for (final e in cancelReasons.entries)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setSheet(() => reason = e.key),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: reason == e.key ? OjColors.greenSoft : null,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: reason == e.key ? OjColors.green : const Color(0xFFE2E8E4), width: 1.5),
+                      ),
+                      child: Row(children: [
+                        Icon(reason == e.key ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                            size: 20, color: reason == e.key ? OjColors.green : OjColors.muted),
+                        const SizedBox(width: 10),
+                        Text(e.value),
+                      ]),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: note,
+                maxLength: 200,
+                decoration: const InputDecoration(hintText: 'Keterangan tambahan (opsional)', counterText: ''),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak jadi'))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: OjColors.red),
+                    onPressed: reason == null ? null : () => Navigator.pop(ctx, true),
+                    child: Text(free ? 'Batalkan' : 'Batalkan (${rupiah(p!.fee)})'),
+                  ),
+                ),
+              ]),
+            ]),
           ),
-        ],
+        ),
       ),
     );
-    if (ok != true) return;
+    if (ok != true || reason == null) return;
     try {
-      final res = await api.post('/penumpang/pesanan/${r.id}/batal');
+      final res = await api.post('/penumpang/pesanan/${r.id}/batal', {
+        'reason': reason,
+        if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
+      });
       if (!mounted) return;
       _showRide(Ride.fromJson(Map<String, dynamic>.from(res['ride'])));
-      toast(context, 'Pesanan dibatalkan.');
+      final fee = (res['fee'] as num?)?.toInt() ?? 0;
+      final cancelled = Ride.fromJson(Map<String, dynamic>.from(res['ride']));
+      toast(context, fee > 0
+          ? 'Pesanan dibatalkan. ${_feeText(cancelled, fee)}'
+          : (cancelled.paidByWallet ? 'Pesanan dibatalkan. Saldo OjekinPay dikembalikan.' : 'Pesanan dibatalkan.'));
     } catch (e) {
       if (mounted) toast(context, errorText(e), error: true);
     }
+  }
+
+  String _cancelHint(Ride r) {
+    final p = r.cancelPolicy;
+    if (p == null) return '';
+    if (p.free && p.freeUntil != null) {
+      final t = p.freeUntil!;
+      return 'Gratis dibatalkan sampai pukul ${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}.';
+    }
+    return p.free ? p.reason : 'Membatalkan sekarang dikenai biaya ${rupiah(p.fee)}.';
+  }
+
+  Widget _notice(String text, {Color bg = const Color(0xFFFDECEC), Color fg = const Color(0xFF9B1C1C)}) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        child: Text(text, style: TextStyle(color: fg, fontSize: 13.5)),
+      );
+
+  String _feeText(Ride r, int fee) => r.paidByWallet
+      ? 'Biaya pembatalan ${rupiah(fee)} dipotong dari saldo OjekinPay, sisanya dikembalikan.'
+      : 'Biaya pembatalan ${rupiah(fee)} ditambahkan ke pesanan berikutnya.';
+
+  Widget? _cancelNotice(Ride r) {
+    if (r.status != 'cancelled') return null;
+    final fee = r.cancelFee > 0 ? ' ${_feeText(r, r.cancelFee)}' : (r.paidByWallet ? ' Saldo OjekinPay sudah dikembalikan.' : '');
+    if (r.cancelledBy == 'driver' || r.cancelledBy == 'admin') {
+      final who = r.cancelledBy == 'admin' ? 'admin' : 'driver';
+      return _notice('Pesanan dibatalkan oleh $who${r.cancelReason != null ? ': ${r.cancelReason}' : ''}.$fee');
+    }
+    return fee.isEmpty ? null : _notice(fee.trim());
+  }
+
+  Widget _arrivedBanner(Ride r) {
+    final left = r.waitSecondsLeft ?? 0;
+    final until = DateTime.now().add(Duration(seconds: left));
+    final hm = '${until.hour.toString().padLeft(2, '0')}.${until.minute.toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F6EE),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFC3E6D2), width: 1.5),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('📍 Driver sudah tiba di titik jemput!', style: TextStyle(fontWeight: FontWeight.w800, color: OjColors.greenDark)),
+        const SizedBox(height: 2),
+        Text(left > 0 ? 'Driver menunggu sampai pukul $hm. Segera temui driver-mu.' : 'Waktu tunggu habis — driver bisa membatalkan pesanan.',
+            style: const TextStyle(color: OjColors.greenDark, fontSize: 13)),
+      ]),
+    );
   }
 
   // ---------------------------------------------------------------- pesanan berjalan
@@ -273,7 +426,15 @@ class _PassengerHomeState extends State<PassengerHome> {
       _arrivedNotified = false;
     }
 
+    if (r.driver != null) {
+      chat.watch(r.id, r.driver!.name);
+    } else {
+      chat.stop();
+    }
     if (prev != null && prev.id == r.id && prev.status != r.status) _notifyStatus(r);
+    if (prev != null && prev.id == r.id && !prev.arrived && r.arrived && r.status == 'accepted') {
+      toast(context, '📍 Driver sudah tiba di titik jemput!');
+    }
     _updateEta(r);
 
     if (r.isActive) {
@@ -290,7 +451,7 @@ class _PassengerHomeState extends State<PassengerHome> {
       'accepted' => 'Driver ditemukan! 🏍️ ${r.driver?.name ?? ''} sedang menuju lokasimu.',
       'picked_up' => 'Selamat jalan! Kamu sedang diantar ke tujuan.',
       'completed' => 'Sudah sampai. Terima kasih sudah naik Ojekin! 🎉',
-      'cancelled' => 'Pesanan dibatalkan.',
+      'cancelled' => r.cancelledBy == 'driver' ? 'Driver membatalkan pesanan: ${r.cancelReason ?? ''}' : 'Pesanan dibatalkan.',
       _ => null,
     };
     if (msg != null) toast(context, msg);
@@ -328,6 +489,8 @@ class _PassengerHomeState extends State<PassengerHome> {
   void _resetOrder() {
     _poll?.cancel();
     _poll = null;
+    chat.stop();
+    chatUnread = 0;
     leg.clear();
     setState(() {
       ride = null;
@@ -508,10 +671,14 @@ class _PassengerHomeState extends State<PassengerHome> {
       const SizedBox(height: 12),
       if (quoting && quote == null)
         const Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator())),
-      if (quote != null) _quoteCard(quote!),
+      if (quote != null) ...[
+        _quoteCard(quote!),
+        const SizedBox(height: 10),
+        _payMethods(quote!),
+      ],
       const SizedBox(height: 12),
       FilledButton(
-        onPressed: quote == null || quoting || ordering ? null : _order,
+        onPressed: quote == null || quoting || ordering || _walletShort ? null : _order,
         child: ordering
             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
             : Text(quote == null ? 'Pesan Ojek' : 'Pesan Ojek · ${quote!.priceLabel}'),
@@ -540,7 +707,61 @@ class _PassengerHomeState extends State<PassengerHome> {
     );
   }
 
-  Widget _quoteCard(Quote q) => Container(
+  Widget _quoteCard(Quote q) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _quoteBox(q),
+        if (q.pendingFee > 0)
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(color: const Color(0xFFFFF6E0), borderRadius: BorderRadius.circular(8)),
+            child: Text('Termasuk biaya pembatalan sebelumnya ${rupiah(q.pendingFee)}',
+                style: const TextStyle(color: Color(0xFF8A5B00), fontSize: 12.5)),
+          ),
+      ]);
+
+  bool get _walletShort => payMethod == 'wallet' && quote != null && !quote!.walletEnough;
+
+  Widget _payMethods(Quote q) {
+    Widget opt(String method, String title, String sub, {bool warn = false}) {
+      final sel = payMethod == method;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => payMethod = method),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: sel ? OjColors.greenSoft : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: sel ? OjColors.green : OjColors.line, width: 1.5),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(sub, style: TextStyle(fontSize: 12, color: warn ? const Color(0xFF9B1C1C) : OjColors.muted)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        opt('cash', '💵 Tunai', 'Bayar ke driver'),
+        const SizedBox(width: 8),
+        opt('wallet', '👛 OjekinPay', q.walletEnough ? 'Saldo ${q.balanceLabel}' : 'Saldo ${q.balanceLabel} · kurang', warn: !q.walletEnough),
+      ]),
+      if (_walletShort)
+        TextButton(
+          onPressed: () async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+            if (mounted) _requestQuote();
+          },
+          child: const Text('Saldo OjekinPay kurang. Isi saldo dulu ›'),
+        ),
+    ]);
+  }
+
+  Widget _quoteBox(Quote q) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: const Color(0xFFF4FBF7),
@@ -565,14 +786,15 @@ class _PassengerHomeState extends State<PassengerHome> {
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(q.priceLabel, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: OjColors.greenDark)),
-            const Text('Bayar tunai', style: TextStyle(color: OjColors.muted, fontSize: 11)),
+            Text(payMethod == 'wallet' ? 'Pakai OjekinPay' : 'Bayar tunai', style: const TextStyle(color: OjColors.muted, fontSize: 11)),
           ]),
         ]),
       );
 
   Widget _ridePanel(Ride r) {
     final d = r.driver;
-    final canCancel = r.status == 'searching' || r.status == 'accepted';
+    final canCancel = r.canCancel;
+    final cancelNotice = _cancelNotice(r);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Text('Pesanan #${r.id}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -581,6 +803,7 @@ class _PassengerHomeState extends State<PassengerHome> {
       ]),
       const SizedBox(height: 14),
       if (r.status != 'cancelled') ...[RideSteps(r.status), const SizedBox(height: 12)],
+      if (cancelNotice != null) cancelNotice,
       if (r.status == 'searching')
         Container(
           padding: const EdgeInsets.all(14),
@@ -591,16 +814,23 @@ class _PassengerHomeState extends State<PassengerHome> {
             Text('Mencari driver terdekat…', style: TextStyle(color: Color(0xFF8A5B00), fontWeight: FontWeight.w600)),
           ]),
         ),
-      if ((r.status == 'accepted' || r.status == 'picked_up') && d?.position != null)
+      if (r.status == 'accepted' && r.arrived)
+        _arrivedBanner(r)
+      else if ((r.status == 'accepted' || r.status == 'picked_up') && d?.position != null)
         EtaBox(eta: eta, toPickup: r.status == 'accepted'),
       if (d != null) ...[
         const SizedBox(height: 10),
         _driverCard(d),
+        const SizedBox(height: 8),
+        ChatButton(name: d.name, unread: chatUnread, onTap: () => _openChat(r.id, d.name)),
       ],
       const SizedBox(height: 10),
       RouteLines(pickup: r.pickup.label, dest: r.dest.label),
       const SizedBox(height: 10),
-      PriceBox(distanceKm: r.distanceKm, priceLabel: r.priceLabel),
+      PriceBox(
+          distanceKm: r.distanceKm,
+          priceLabel: r.priceLabel,
+          caption: r.paidByWallet ? (r.status == 'cancelled' ? 'OjekinPay' : 'Dibayar OjekinPay') : 'Bayar tunai'),
       if (r.status == 'completed' && d != null) ...[
         const SizedBox(height: 12),
         RatingForm(
@@ -616,8 +846,28 @@ class _PassengerHomeState extends State<PassengerHome> {
           onPressed: _cancel,
           child: const Text('Batalkan pesanan'),
         ),
+      if (canCancel && _cancelHint(r).isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(_cancelHint(r),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: r.cancelPolicy?.free == false ? const Color(0xFF9B1C1C) : OjColors.muted,
+                fontWeight: r.cancelPolicy?.free == false ? FontWeight.w600 : FontWeight.normal,
+              )),
+        ),
       if (r.isFinished) FilledButton(onPressed: _resetOrder, child: const Text('Pesan lagi')),
     ]);
+  }
+
+  Future<void> _openChat(int rideId, String name) async {
+    chat.paused = true;
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => ChatScreen(api: api, rideId: rideId, otherName: name, quickReplies: _quickReplies),
+    ));
+    chat.paused = false;
+    chat.markRead();
   }
 
   Widget _driverCard(RideDriver d) => Card(

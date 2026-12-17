@@ -24,6 +24,8 @@ class DashboardController extends Controller
             'rides_active' => Ride::active()->count(),
             'completed_today' => (clone $completed)->where('completed_at', '>=', $today)->count(),
             'revenue_today' => (int) (clone $completed)->where('completed_at', '>=', $today)->sum('price'),
+            'commission_today' => (int) (clone $completed)->where('completed_at', '>=', $today)->sum('commission'),
+            'commission_month' => (int) (clone $completed)->where('completed_at', '>=', $today->copy()->startOfMonth())->sum('commission'),
             'revenue_month' => (int) (clone $completed)->where('completed_at', '>=', $today->copy()->startOfMonth())->sum('price'),
             'cancelled_today' => Ride::where('status', Ride::CANCELLED)
                 ->where(fn ($q) => $q->where('cancelled_at', '>=', $today)

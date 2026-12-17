@@ -153,4 +153,40 @@ class ApiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/me', $hpIni)->assertOk();
     }
+
+    public function test_beranda_penumpang_lewat_api(): void
+    {
+        $passenger = $this->user('passenger');
+        $driver = $this->user('driver');
+        Ride::create(['passenger_id' => $passenger->id, 'driver_id' => $driver->id,
+            'pickup_lat' => -6.17, 'pickup_lng' => 106.82, 'dest_lat' => -6.2, 'dest_lng' => 106.84,
+            'dest_address' => 'Bundaran HI', 'distance_km' => 4, 'price' => 12500,
+            'status' => Ride::COMPLETED, 'completed_at' => now()]);
+
+        $this->getJson('/api/v1/penumpang/beranda', $this->as($passenger))->assertOk()
+            ->assertJsonPath('active_ride', null)
+            ->assertJsonPath('to_rate.can_rate', true)
+            ->assertJsonPath('recent_destinations.0.address', 'Bundaran HI')
+            ->assertJsonPath('month.trips', 1)
+            ->assertJsonPath('month.spent', 12500)
+            ->assertJsonPath('fare.min_price', 10000);
+    }
+
+    public function test_beranda_driver_lewat_api(): void
+    {
+        $passenger = $this->user('passenger', ['name' => 'Lina']);
+        $driver = $this->user('driver');
+        Ride::create(['passenger_id' => $passenger->id, 'driver_id' => $driver->id,
+            'pickup_lat' => -6.17, 'pickup_lng' => 106.82, 'dest_lat' => -6.2, 'dest_lng' => 106.84,
+            'distance_km' => 4, 'price' => 15000, 'status' => Ride::COMPLETED, 'completed_at' => now()]);
+
+        $this->getJson('/api/v1/driver/beranda', $this->as($driver))->assertOk()
+            ->assertJsonPath('today.earnings', 15000)
+            ->assertJsonPath('today.trips', 1)
+            ->assertJsonPath('recent.0.passenger', 'Lina')
+            ->assertJsonPath('user.status', 'active');
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/driver/beranda', $this->as($passenger))->assertForbidden();
+    }
 }

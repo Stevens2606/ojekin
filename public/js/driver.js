@@ -1,6 +1,6 @@
 /* Halaman driver: online/offline, kirim GPS, lihat & terima pesanan, ubah status. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER;
     const POLL_MS = 3000;       // ambil daftar pesanan
     const LOCATION_MS = 5000;   // kirim lokasi GPS
@@ -10,6 +10,12 @@
     const map = createMap('map', hasPos ? [cfg.driver.lat, cfg.driver.lng] : undefined, 15);
     const routeLine = createRouteLine(map);
     const liveLeg = createLiveLeg(map);
+    const chat = createChat(cfg.urls.chat, [
+        'Saya sudah di titik jemput',
+        'Saya sedang menuju lokasimu',
+        'Mohon tunggu sebentar, jalan macet',
+        'Saya pakai jaket hijau Ojekin',
+    ]);
     let etaState = null;
 
     const state = {
@@ -151,7 +157,7 @@
                     <div><span class="dot pickup"></span><span>${escapeHtml(r.pickup.address || 'Titik jemput')}</span></div>
                     <div><span class="dot dest"></span><span>${escapeHtml(r.dest.address || 'Tujuan')}</span></div>
                 </div>
-                <div class="order-meta"><span class="muted">${escapeHtml(r.passenger ? r.passenger.name : '')} · ${r.distance_km.toLocaleString('id-ID')} km</span></div>
+                <div class="order-meta"><span class="muted">${escapeHtml(r.passenger ? r.passenger.name : '')} · ${r.distance_km.toLocaleString('id-ID')} km</span>${payTag(r)}</div>
                 <button type="button" class="btn btn-primary btn-block btn-sm">Terima pesanan</button>`;
             li.querySelector('button').addEventListener('click', (e) => acceptRide(r.id, e.target));
             li.addEventListener('mouseenter', () => map.panTo([r.pickup.lat, r.pickup.lng]));
@@ -175,6 +181,74 @@
             toast(e.message, true);
             poll();
         }
+    }
+
+    function payTag(r) {
+        return r.payment_method === 'wallet'
+            ? '<span class="pay-tag">👛 OjekinPay</span>'
+            : '<span class="pay-tag cash">💵 Tunai</span>';
+    }
+
+    // ---------- Sampai di titik jemput & waktu tunggu penumpang ----------
+    let waitTimer = null;
+
+    function waitSection(r) {
+        if (!r.arrived) {
+            return `<button type="button" class="btn btn-block arrive-btn" id="btn-arrive">📍 Saya sudah sampai di titik jemput</button>`;
+        }
+        return `
+            <div class="wait-box">
+                <div><b>Menunggu penumpang</b><small id="wait-note">Penumpang sudah diberi tahu kamu tiba.</small></div>
+                <span class="wait-clock" id="wait-left">--:--</span>
+            </div>
+            <button type="button" class="btn btn-danger btn-block" id="btn-noshow" disabled>Batalkan: penumpang tidak datang</button>`;
+    }
+
+    function bindWaitSection(r) {
+        clearInterval(waitTimer);
+        const arriveBtn = $('btn-arrive');
+        if (arriveBtn) {
+            arriveBtn.addEventListener('click', async () => {
+                arriveBtn.disabled = true;
+                try {
+                    const res = await api(cfg.urls.arrive.replace('__ID__', r.id), 'POST');
+                    toast('Penumpang diberi tahu kamu sudah tiba 📍');
+                    showActive(res.active);
+                } catch (err) {
+                    toast(err.message, true);
+                    arriveBtn.disabled = false;
+                }
+            });
+        }
+        const left = $('wait-left');
+        if (!left) return;
+        const deadline = Date.now() + Math.max(0, r.wait_seconds_left || 0) * 1000;
+        const tick = () => {
+            const s = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+            left.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+            if (s === 0) {
+                clearInterval(waitTimer);
+                $('btn-noshow').disabled = false;
+                $('wait-note').textContent = 'Waktu tunggu habis. Kamu boleh membatalkan tanpa sanksi.';
+                left.classList.add('done');
+            }
+        };
+        tick();
+        waitTimer = setInterval(tick, 1000);
+        $('btn-noshow').addEventListener('click', async (e) => {
+            if (!confirm('Batalkan pesanan karena penumpang tidak datang? Penumpang akan dikenai biaya pembatalan.')) return;
+            e.target.disabled = true;
+            try {
+                const res = await api(cfg.urls.noShow.replace('__ID__', r.id), 'POST');
+                toast(res.message || 'Pesanan dibatalkan.');
+                state.active = null;
+                showActive(null);
+                poll();
+            } catch (err) {
+                toast(err.message, true);
+                e.target.disabled = false;
+            }
+        });
     }
 
     // ---------- Waktu tiba (ETA) ----------
@@ -229,6 +303,8 @@
             $('panel-nearby').hidden = false;
             clearLayers(state.activeLayers);
             routeLine.clear();
+            chat.stop();
+            clearInterval(waitTimer);
             liveLeg.clear();
             etaState = null;
             zoomBar.refresh();
@@ -255,6 +331,8 @@
         zoomBar.refresh();
 
         renderActive(ride);
+        chat.watch(ride.id, ride.passenger && ride.passenger.name);
+        chat.applyBadge();
         updateDriverEta();
         startGps();
     }
@@ -262,8 +340,10 @@
     function renderActive(r) {
         const p = r.passenger || {};
         const next = r.status === 'accepted'
-            ? { label: '✅ Penumpang sudah dijemput', url: cfg.urls.pickup, hint: 'Menuju titik jemput (penanda hijau).' }
-            : { label: '🏁 Selesaikan perjalanan', url: cfg.urls.complete, hint: 'Antar penumpang ke tujuan (penanda merah).' };
+            ? { label: '✅ Penumpang sudah dijemput', url: cfg.urls.pickup, hint: r.arrived ? 'Tekan "Penumpang sudah dijemput" setelah penumpang naik.' : 'Menuju titik jemput (penanda hijau). Tekan "sudah sampai" begitu tiba.' }
+            : { label: '🏁 Selesaikan perjalanan', url: cfg.urls.complete, hint: r.payment_method === 'wallet'
+                ? 'Antar penumpang ke tujuan (penanda merah). Sudah dibayar lewat OjekinPay, jangan tagih tunai.'
+                : `Antar penumpang ke tujuan (penanda merah). Tagih tunai ${r.price_label} saat tiba.` };
 
         $('panel-active').innerHTML = `
             <div class="ride-box">
@@ -271,7 +351,7 @@
                     <h2 style="margin:0">Pesanan #${r.id}</h2>
                     <span class="status-pill status-${r.status}">${escapeHtml(r.status_label)}</span>
                 </div>
-                <div id="eta-slot">${etaHtml(etaState && etaState.mode === (r.status === 'accepted' ? 'pickup' : 'dest') ? etaState.text : null, r.status === 'accepted' ? 'pickup' : 'dest')}</div>
+                <div id="eta-slot"${r.status === 'accepted' && r.arrived ? ' hidden' : ''}>${etaHtml(etaState && etaState.mode === (r.status === 'accepted' ? 'pickup' : 'dest') ? etaState.text : null, r.status === 'accepted' ? 'pickup' : 'dest')}</div>
                 <div class="driver-card clickable" data-profile-id="${p.id}" role="button" tabindex="0" title="Lihat profil penumpang">
                     <div class="avatar">🧍</div>
                     <div class="driver-card-info">
@@ -280,24 +360,32 @@
                     </div>
                     <span class="profile-link">Profil ›</span>
                 </div>
+                <button type="button" class="btn btn-block chat-btn" data-chat-open>
+                    💬 Chat dengan ${escapeHtml((p.name || 'penumpang').split(' ')[0])}
+                    <span class="chat-badge" data-chat-badge hidden></span>
+                </button>
                 <div class="route-lines">
                     <div><span class="dot pickup"></span><span>${escapeHtml(r.pickup.address || 'Titik jemput')}</span></div>
                     <div><span class="dot dest"></span><span>${escapeHtml(r.dest.address || 'Tujuan')}</span></div>
                 </div>
                 <div class="quote" style="margin:0">
                     <div><small>Jarak</small><br><b>${r.distance_km.toLocaleString('id-ID')} km</b></div>
-                    <div style="text-align:right"><small>Terima tunai</small><br><span class="price">${r.price_label}</span></div>
+                    <div style="text-align:right"><small>${r.payment_method === 'wallet' ? 'Dibayar OjekinPay' : 'Terima tunai'}</small><br><span class="price">${r.price_label}</span></div>
                 </div>
                 <p class="hint" style="margin:0">${next.hint}</p>
+                ${r.status === 'accepted' ? waitSection(r) : ''}
                 <button type="button" class="btn btn-primary btn-block" id="btn-next">${next.label}</button>
             </div>`;
+        bindWaitSection(r);
 
         $('btn-next').addEventListener('click', async (e) => {
             e.target.disabled = true;
             try {
                 const res = await api(next.url.replace('__ID__', r.id), 'POST');
                 if (res.active.status === 'completed') {
-                    toast(`Perjalanan selesai. +${res.active.price_label} 🎉`);
+                    toast(res.active.payment_method === 'wallet'
+                        ? `Perjalanan selesai. ${res.active.driver_earning_label} masuk ke saldo OjekinPay-mu 🎉`
+                        : `Perjalanan selesai. Terima tunai ${res.active.price_label} dari penumpang 🎉`);
                     state.active = null;
                     showActive(null);
                     poll();

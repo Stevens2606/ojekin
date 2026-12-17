@@ -35,6 +35,8 @@ class User extends Authenticatable
             'lng' => 'float',
             'location_updated_at' => 'datetime',
             'status_changed_at' => 'datetime',
+            'balance' => 'integer',
+            'cancel_fee_due' => 'integer',
         ];
     }
 
@@ -107,6 +109,11 @@ class User extends Authenticatable
     }
 
     /** Perjalanan yang dipesan (sebagai penumpang). */
+    public function walletTransactions(): HasMany
+    {
+        return $this->hasMany(WalletTransaction::class);
+    }
+
     public function ridesAsPassenger(): HasMany
     {
         return $this->hasMany(Ride::class, 'passenger_id');

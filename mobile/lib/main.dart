@@ -4,8 +4,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/auth/login_screen.dart';
-import 'screens/driver/driver_home.dart';
-import 'screens/passenger/passenger_home.dart';
+import 'screens/driver/driver_beranda.dart';
+import 'screens/passenger/passenger_beranda.dart';
 import 'state/session.dart';
 import 'theme.dart';
 
@@ -50,8 +50,9 @@ class _Root extends StatelessWidget {
     }
     if (!session.loggedIn) return const LoginScreen();
     // Key berbeda per pengguna supaya state lama tidak terbawa setelah ganti akun.
+    // Layar pertama = Beranda; peta pemesanan / peta kerja dibuka dari sana.
     return session.user!.isDriver
-        ? DriverHome(key: ValueKey('driver-${session.user!.id}'))
-        : PassengerHome(key: ValueKey('passenger-${session.user!.id}'));
+        ? DriverBeranda(key: ValueKey('driver-${session.user!.id}'))
+        : PassengerBeranda(key: ValueKey('passenger-${session.user!.id}'));
   }
 }

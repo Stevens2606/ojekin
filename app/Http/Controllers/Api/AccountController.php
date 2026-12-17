@@ -22,7 +22,7 @@ class AccountController extends Controller
         return response()->json([
             'summary' => [
                 'total_trips' => (clone $completed)->count(),
-                'total_money' => (int) (clone $completed)->sum('price'),
+                'total_money' => (int) (clone $completed)->sum($user->isDriver() ? \Illuminate\Support\Facades\DB::raw('CASE WHEN driver_earning > 0 THEN driver_earning ELSE price END') : 'price'),
                 'total_km' => round((float) (clone $completed)->sum('distance_km'), 1),
                 'rating' => $user->isDriver() ? $user->ratingSummary() : null,
             ],

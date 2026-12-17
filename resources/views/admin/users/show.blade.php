@@ -18,6 +18,9 @@
             @include('admin.partials.user-status', ['user' => $user])
         </div>
         <small>{{ $user->email }} · {{ $user->phone ?? '-' }} · terdaftar {{ $user->created_at?->translatedFormat('d F Y') }}</small>
+        @unless ($user->isAdmin())
+            <small>Saldo OjekinPay: <b>{{ \App\Support\Money::rupiah((int) $user->balance) }}</b>@if ($user->cancel_fee_due) · biaya batal tertunda {{ \App\Support\Money::rupiah($user->cancel_fee_due) }}@endif</small>
+        @endunless
     </div>
 </section>
 

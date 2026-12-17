@@ -80,6 +80,9 @@
         driver: @json($driver),
         activeRide: @json($activeRide),
         urls: {
+            chat: @json(url('/pesanan/__ID__/chat')),
+            arrive: @json(url('/driver/pesanan/__ID__/tiba')),
+            noShow: @json(url('/driver/pesanan/__ID__/batal')),
             status: @json(route('driver.status')),
             location: @json(route('driver.location')),
             simTarget: @json(config('ojekin.simulation') ? route('driver.simulation.target') : null),
@@ -90,5 +93,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/driver.js') }}?v=9"></script>
+<script src="{{ asset('js/driver.js') }}?v=13"></script>
 @endpush

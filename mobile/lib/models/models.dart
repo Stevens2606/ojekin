@@ -22,6 +22,8 @@ class AppUser {
     required this.initials,
     required this.email,
     required this.role,
+    this.status = 'active',
+    this.statusLabel = 'Aktif',
     this.phone,
     this.vehiclePlate,
     this.isOnline = false,
@@ -35,6 +37,8 @@ class AppUser {
   final String initials;
   final String email;
   final String role;
+  final String status;
+  final String statusLabel;
   final String? phone;
   final String? vehiclePlate;
   final bool isOnline;
@@ -43,6 +47,8 @@ class AppUser {
   final RatingSummary? rating;
 
   bool get isDriver => role == 'driver';
+  bool get isActive => status == 'active';
+  bool get isPending => status == 'pending';
   String get firstName => name.split(' ').first;
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
@@ -51,6 +57,8 @@ class AppUser {
         initials: j['initials'] ?? '?',
         email: j['email'] ?? '',
         role: j['role'] ?? 'passenger',
+        status: j['status'] ?? 'active',
+        statusLabel: j['status_label'] ?? 'Aktif',
         phone: j['phone'],
         vehiclePlate: j['vehicle_plate'],
         isOnline: j['is_online'] == true,
@@ -118,6 +126,16 @@ class Ride {
     this.canRate = false,
     this.createdLabel,
     this.distanceToPickupKm,
+    this.cancelledBy,
+    this.cancelReason,
+    this.cancelFee = 0,
+    this.extraFee = 0,
+    this.arrived = false,
+    this.waitSecondsLeft,
+    this.cancelPolicy,
+    this.paymentMethod = 'cash',
+    this.driverEarning = 0,
+    this.driverEarningLabel = '',
   });
 
   final int id;
@@ -135,7 +153,20 @@ class Ride {
   final bool canRate;
   final String? createdLabel;
   final double? distanceToPickupKm;
+  final String? cancelledBy;
+  final String? cancelReason;
+  final int cancelFee;
+  final int extraFee;
+  final bool arrived;
+  final int? waitSecondsLeft;
+  final CancelPolicy? cancelPolicy;
+  final String paymentMethod;
+  final int driverEarning;
+  final String driverEarningLabel;
 
+  bool get paidByWallet => paymentMethod == 'wallet';
+
+  bool get canCancel => status == 'searching' || status == 'accepted';
   bool get isActive => status == 'searching' || status == 'accepted' || status == 'picked_up';
   bool get isFinished => status == 'completed' || status == 'cancelled';
 
@@ -155,18 +186,59 @@ class Ride {
         canRate: j['can_rate'] == true,
         createdLabel: j['created_label'],
         distanceToPickupKm: _d(j['distance_to_pickup_km']),
+        cancelledBy: j['cancelled_by'],
+        cancelReason: j['cancel_reason'],
+        cancelFee: _i(j['cancel_fee']),
+        extraFee: _i(j['extra_fee']),
+        arrived: j['arrived'] == true,
+        waitSecondsLeft: j['wait_seconds_left'] == null ? null : _i(j['wait_seconds_left']),
+        cancelPolicy: j['cancel_policy'] is Map ? CancelPolicy.fromJson(Map<String, dynamic>.from(j['cancel_policy'])) : null,
+        paymentMethod: j['payment_method'] ?? 'cash',
+        driverEarning: _i(j['driver_earning']),
+        driverEarningLabel: j['driver_earning_label'] ?? '',
       );
 }
 
+/// Aturan pembatalan saat ini (gratis / berbayar) dari server.
+class CancelPolicy {
+  CancelPolicy({required this.allowed, required this.free, required this.fee, required this.reason, this.freeUntil});
+  final bool allowed;
+  final bool free;
+  final int fee;
+  final String reason;
+  final DateTime? freeUntil;
+
+  factory CancelPolicy.fromJson(Map<String, dynamic> j) => CancelPolicy(
+        allowed: j['allowed'] == true,
+        free: j['free'] == true,
+        fee: _i(j['fee']),
+        reason: j['reason'] ?? '',
+        freeUntil: j['free_until'] == null ? null : DateTime.tryParse(j['free_until'].toString())?.toLocal(),
+      );
+}
+
+/// Alasan pembatalan penumpang (sama dengan CancellationPolicy::PASSENGER_REASONS di server).
+const cancelReasons = <String, String>{
+  'driver_late': 'Driver terlalu lama',
+  'wrong_pickup': 'Salah titik jemput',
+  'change_plan': 'Berubah rencana',
+  'driver_asked': 'Driver minta dibatalkan',
+  'other': 'Lainnya',
+};
+
 /// Estimasi harga dari server.
 class Quote {
-  Quote({required this.distanceKm, required this.price, required this.priceLabel, required this.durationMin, this.route, required this.byRoad});
+  Quote({required this.distanceKm, required this.price, required this.priceLabel, required this.durationMin, this.route, required this.byRoad, this.pendingFee = 0, this.balance = 0, this.balanceLabel = 'Rp 0', this.walletEnough = false});
   final double distanceKm;
   final int price;
   final String priceLabel;
   final int durationMin;
   final List<LatLng>? route;
   final bool byRoad;
+  final int pendingFee;
+  final int balance;
+  final String balanceLabel;
+  final bool walletEnough;
 
   factory Quote.fromJson(Map<String, dynamic> j) => Quote(
         distanceKm: _d(j['distance_km']) ?? 0,
@@ -175,6 +247,10 @@ class Quote {
         durationMin: _i(j['duration_min']),
         route: j['route'] is List ? parseCoords(j['route']) : null,
         byRoad: j['source'] == 'road',
+        pendingFee: _i(j['pending_fee']),
+        balance: _i(j['balance']),
+        balanceLabel: j['balance_label'] ?? 'Rp 0',
+        walletEnough: j['wallet_enough'] == true,
       );
 }
 
@@ -260,4 +336,92 @@ class PublicProfile {
       ratingsGiven: _i(j['ratings_given']),
     );
   }
+}
+
+
+/// Satu baris riwayat saldo OjekinPay.
+class WalletTx {
+  WalletTx({required this.type, required this.typeLabel, required this.amount, required this.amountLabel, required this.balanceAfter, required this.description, required this.createdLabel});
+  final String type;
+  final String typeLabel;
+  final int amount;
+  final String amountLabel;
+  final int balanceAfter;
+  final String description;
+  final String createdLabel;
+
+  factory WalletTx.fromJson(Map<String, dynamic> j) => WalletTx(
+        type: j['type'] ?? '',
+        typeLabel: j['type_label'] ?? '',
+        amount: _i(j['amount']),
+        amountLabel: j['amount_label'] ?? '',
+        balanceAfter: _i(j['balance_after']),
+        description: j['description'] ?? '',
+        createdLabel: j['created_label'] ?? '',
+      );
+}
+
+/// Permintaan isi saldo (Midtrans / demo).
+class TopupInfo {
+  TopupInfo({required this.id, required this.amountLabel, required this.status, required this.statusLabel, this.redirectUrl, this.createdLabel = ''});
+  final int id;
+  final String amountLabel;
+  final String status;
+  final String statusLabel;
+  final String? redirectUrl;
+  final String createdLabel;
+
+  bool get isPaid => status == 'paid';
+  bool get isPending => status == 'pending';
+
+  factory TopupInfo.fromJson(Map<String, dynamic> j) => TopupInfo(
+        id: _i(j['id']),
+        amountLabel: j['amount_label'] ?? '',
+        status: j['status'] ?? 'pending',
+        statusLabel: j['status_label'] ?? '',
+        redirectUrl: j['redirect_url'],
+        createdLabel: j['created_label'] ?? '',
+      );
+}
+
+/// Ringkasan saldo dari GET /saldo.
+class WalletSummary {
+  WalletSummary({
+    required this.balance,
+    required this.balanceLabel,
+    required this.transactions,
+    required this.pending,
+    required this.midtrans,
+    required this.midtransProduction,
+    required this.demo,
+    required this.topupMin,
+    required this.topupMax,
+    required this.quickAmounts,
+    this.driver,
+  });
+  final int balance;
+  final String balanceLabel;
+  final List<WalletTx> transactions;
+  final List<TopupInfo> pending;
+  final bool midtrans;
+  final bool midtransProduction;
+  final bool demo;
+  final int topupMin;
+  final int topupMax;
+  final List<int> quickAmounts;
+  final Map<String, dynamic>? driver;
+
+  factory WalletSummary.fromJson(Map<String, dynamic> j) => WalletSummary(
+        balance: _i(j['balance']),
+        balanceLabel: j['balance_label'] ?? 'Rp 0',
+        transactions: (j['transactions'] as List? ?? []).map((e) => WalletTx.fromJson(Map<String, dynamic>.from(e))).toList(),
+        pending: (j['pending_topups'] as List? ?? []).map((e) => TopupInfo.fromJson(Map<String, dynamic>.from(e))).toList(),
+        midtrans: j['midtrans'] == true,
+        midtransProduction: j['midtrans_production'] == true,
+        demo: j['demo'] == true,
+        topupMin: j['topup_min'] == null ? 10000 : _i(j['topup_min']),
+        topupMax: j['topup_max'] == null ? 1000000 : _i(j['topup_max']),
+        quickAmounts: (j['quick_amounts'] as List? ?? [20000, 50000, 100000, 200000]).map((e) => _i(e)).toList(),
+        driver: j['driver'] is Map ? Map<String, dynamic>.from(j['driver']) : null,
+      );
 }

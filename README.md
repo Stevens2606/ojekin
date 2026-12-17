@@ -11,7 +11,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-51%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-79%20lulus-0b8a4a)
 
 </div>
 
@@ -62,6 +62,29 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 - Ketuk kartu driver / penumpang saat perjalanan untuk melihat **profilnya** (rating, jumlah perjalanan, ulasan terbaru, jumlah pembatalan)
 - Profil hanya bisa dilihat oleh orang yang **pernah satu perjalanan**; email & lokasi tidak ditampilkan
 
+### 💬 Chat penumpang ↔ driver
+- Chat per pesanan, terbuka setelah driver menerima pesanan sampai perjalanan selesai (setelah itu hanya bisa dibaca)
+- **Balasan cepat** ("Saya sudah di titik jemput", "Mohon tunggu sebentar", …), badge **pesan belum dibaca**, centang **✓✓ dibaca**
+- Ada di web & aplikasi Android (server sama); hanya penumpang & driver pesanan itu yang bisa membaca
+
+### 💳 Pembayaran: Tunai & OjekinPay
+- Penumpang memilih **Tunai** atau **OjekinPay** (saldo) saat memesan; pilihan OjekinPay ditolak kalau saldo kurang
+- **OjekinPay:** harga langsung dipotong dari saldo saat memesan, dan dikembalikan kalau pesanan batal (dikurangi biaya pembatalan, kalau ada)
+- **Isi saldo** lewat **Midtrans** (QRIS, GoPay, transfer bank, kartu), bisa dicoba gratis di mode *sandbox*, atau dengan tombol **Isi saldo demo** di mode simulasi
+- **Komisi aplikasi 10%** dari tarif perjalanan:
+  - OjekinPay → saldo driver bertambah *tarif − komisi*
+  - Tunai → driver memegang uangnya, jadi komisi dipotong dari saldo driver (saldo bisa minus sampai diisi)
+- Halaman **Saldo** (web & aplikasi): saldo, riwayat transaksi, pendapatan bersih & komisi driver hari ini
+- Admin melihat metode bayar, komisi per pesanan, dan komisi hari ini/bulan ini
+
+### 🚫 Aturan pembatalan
+- **Alasan wajib** saat penumpang membatalkan (Driver terlalu lama, Salah titik jemput, Berubah rencana, …)
+- **Gratis** selama mencari driver dan **2 menit** pertama setelah driver menerima; setelah itu, atau kalau driver sudah tiba, kena **biaya Rp 5.000** yang ditambahkan ke **pesanan berikutnya**
+- Tetap gratis kalau **driver terlambat** lebih dari 5 menit dari perkiraan tibanya
+- Driver menekan **"Saya sudah sampai"** (harus ≤ 500 m dari titik jemput), penumpang langsung diberi tahu dan driver **menunggu 5 menit**
+- Kalau penumpang tak muncul setelah waktu tunggu habis, driver boleh membatalkan dengan alasan **"Penumpang tidak datang"**, tanpa sanksi untuk driver
+- Semua angka bisa diatur di `.env`: `OJEKIN_CANCEL_FREE_MINUTES`, `OJEKIN_CANCEL_FEE`, `OJEKIN_CANCEL_LATE_GRACE`, `OJEKIN_WAIT_MINUTES`
+
 ### 🛡️ Panel admin (web)
 - **Dasbor**: pendapatan hari ini & bulan ini, pesanan hari ini, pesanan berjalan, driver online, grafik 14 hari, **peta langsung** driver & pesanan (diperbarui tiap 10 detik)
 - **Verifikasi driver**: driver yang baru daftar berstatus *menunggu verifikasi* dan **tidak bisa online** sampai disetujui admin; admin bisa **menyetujui** atau **menolak** (dengan alasan)
@@ -95,6 +118,8 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 | GET | `/driver/pesanan` | pesanan aktif / terdekat |
 | POST | `/driver/pesanan/{id}/terima`, `/jemput`, `/selesai` | ubah status |
 | GET | `/riwayat`, `/profil`, `/pengguna/{id}`, `/rute` | riwayat, profil, rute jalan |
+| GET | `/penumpang/beranda`, `/driver/beranda` | data Beranda |
+| GET · POST | `/pesanan/{id}/chat` | chat (`?after_id=`, `?peek=1` untuk badge) |
 
 ### 🌐 Web bisa dipasang di HP (PWA)
 - Ikon di layar utama, tampil tanpa address bar, halaman offline
@@ -154,6 +179,24 @@ Buka **http://localhost:8000**
 > Akun admin hanya bisa dipakai di versi web (`/admin`).
 
 > 💡 **Tips tes di satu laptop:** buka penumpang di jendela biasa dan driver di jendela **Incognito** (atau browser lain), supaya bisa login dua akun sekaligus. Di halaman driver, nyalakan **Online** dan **Mode simulasi**, lalu klik-klik peta untuk "menyetir" motor.
+
+### 💳 Mengaktifkan Midtrans (isi saldo online)
+Tanpa Midtrans, saldo tetap bisa diisi dengan tombol **Isi saldo demo** (selama `OJEKIN_SIMULATION=true`).
+
+1. Daftar gratis di [Midtrans](https://dashboard.sandbox.midtrans.com/) lalu buka **Settings → Access Keys** (mode *Sandbox*).
+2. Salin kuncinya ke `.env`:
+   ```env
+   MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxx
+   MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxx
+   MIDTRANS_PRODUCTION=false
+   ```
+3. Jalankan `php artisan config:clear`, buka halaman **Saldo**, pilih jumlah, lalu **Bayar lewat Midtrans**.
+4. Di sandbox tidak ada uang sungguhan. Untuk QRIS/GoPay, salin URL gambar QR ke simulator QRIS Midtrans.
+
+Saldo masuk saat halaman pembayaran ditutup atau saat tombol **Cek status** ditekan. Server menanyakan statusnya langsung ke Midtrans, jadi tetap jalan di `localhost`.
+Kalau server sudah punya alamat publik, isi **Payment Notification URL** di dasbor Midtrans dengan `https://alamat-kamu/midtrans/notifikasi` supaya saldo masuk otomatis. Notifikasinya diverifikasi dengan *signature key*.
+
+> ⚠️ Jangan pernah commit `.env`: **Server Key** bersifat rahasia.
 
 ### Pakai MySQL
 Ubah `.env`:
@@ -215,7 +258,7 @@ stateDiagram-v2
     [*] --> searching: penumpang memesan
     searching --> accepted: driver menerima
     searching --> cancelled: penumpang batal
-    accepted --> cancelled: penumpang batal
+    accepted --> cancelled: penumpang batal / penumpang tidak datang
     accepted --> picked_up: driver menjemput
     picked_up --> completed: driver menyelesaikan
     completed --> [*]
@@ -254,6 +297,11 @@ erDiagram
     users ||--o{ rides : "memesan (passenger_id)"
     users ||--o{ rides : "mengantar (driver_id)"
     users ||--o{ api_tokens : "login aplikasi"
+    rides ||--o{ ride_messages : "chat"
+    users ||--o{ ride_messages : "mengirim"
+    users ||--o{ wallet_transactions : "riwayat saldo"
+    users ||--o{ topups : "isi saldo"
+    rides ||--o{ wallet_transactions : "pembayaran"
 
     users {
         bigint id PK
@@ -269,6 +317,30 @@ erDiagram
         decimal lat
         decimal lng
         timestamp location_updated_at
+        int cancel_fee_due "biaya batal yang belum dibayar"
+        bigint balance "saldo OjekinPay (driver bisa minus)"
+    }
+
+    wallet_transactions {
+        bigint id PK
+        bigint user_id FK
+        bigint ride_id FK "nullable"
+        bigint topup_id FK "nullable"
+        string type "topup | ride_payment | refund | ride_income | commission"
+        bigint amount "+ masuk / - keluar"
+        bigint balance_after
+        string description
+    }
+
+    topups {
+        bigint id PK
+        bigint user_id FK
+        string order_id UK
+        int amount
+        string method "midtrans | demo"
+        string status "pending | paid | failed"
+        string payment_type "qris, gopay, ..."
+        timestamp paid_at
     }
 
     rides {
@@ -282,16 +354,32 @@ erDiagram
         decimal dest_lng
         string dest_address
         decimal distance_km
-        int price
+        int price "termasuk extra_fee"
+        int extra_fee "biaya batal sebelumnya"
         tinyint rating "1-5, nullable"
         string review "nullable, maks. 500"
         string status
-        string cancelled_by "passenger | admin"
+        string cancelled_by "passenger | driver | admin"
         string cancel_reason
+        int cancel_fee
+        string payment_method "cash | wallet"
+        int commission
+        int driver_earning
+        timestamp paid_at
         timestamp accepted_at
+        timestamp pickup_eta_at
+        timestamp arrived_at
         timestamp picked_up_at
         timestamp completed_at
         timestamp rated_at
+    }
+
+    ride_messages {
+        bigint id PK
+        bigint ride_id FK
+        bigint sender_id FK
+        string body "maks. 1000"
+        timestamp read_at
     }
 
     api_tokens {
@@ -338,7 +426,7 @@ resources/views/
 ├── layouts/app.blade.php
 ├── auth/ · passenger/ · driver/ · history/ · profile/ · admin/
 mobile/                           # aplikasi Android (Flutter) → lihat mobile/README.md
-tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa, Simulation, Admin
+tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa, Simulation, Admin, Home, Chat, Cancellation, Payment
 ```
 
 ---
@@ -348,13 +436,16 @@ tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa, Simulation
 - [ ] **Laravel Reverb** (WebSocket) menggantikan polling, agar update lebih instan & hemat server
 - [ ] **OjekinFood** — pesan makanan dari restoran terdekat
 - [ ] **OjekinSend** — kirim paket/barang
-- [ ] **Pembayaran** — dompet digital / payment gateway (mis. Midtrans), selain tunai
+- [x] **Pembayaran**: tunai & saldo OjekinPay, isi saldo lewat Midtrans, komisi driver
+- [ ] Tarik saldo driver (pencairan ke rekening)
 - [x] Rute jalan sebenarnya (OSRM) menggantikan jarak garis lurus
 - [x] Rating & ulasan driver
 - [x] Profil driver & penumpang
 - [x] Waktu tiba langsung (ETA)
 - [x] PWA (web bisa di-*install* di HP)
 - [x] Aplikasi Android (Flutter) + API token
+- [x] Aturan pembatalan (alasan, biaya, driver tiba & penumpang tidak datang)
+- [ ] Batas pembatalan & pembatalan otomatis pesanan yang terlalu lama
 - [ ] Notifikasi push
 - [x] Panel admin tahap 1 (dasbor, verifikasi driver, kelola pengguna & pesanan)
 - [ ] Panel admin tahap 2 (laporan, ekspor Excel/CSV, pengaturan tarif)

@@ -6,4 +6,27 @@ return [
     | jalan otomatis). Matikan di server sungguhan: OJEKIN_SIMULATION=false
     */
     'simulation' => (bool) env('OJEKIN_SIMULATION', true),
+
+    /*
+    | Aturan pembatalan
+    | - Gratis saat mencari driver & selama `free_minutes` setelah driver menerima.
+    | - Gratis juga bila driver terlambat lebih dari `late_grace_minutes`
+    |   dari perkiraan tiba di titik jemput.
+    | - Selain itu kena `fee` yang ditambahkan ke pesanan berikutnya.
+    | - Driver boleh membatalkan "penumpang tidak datang" setelah menunggu
+    |   `wait_minutes` di titik jemput (penumpang kena biaya).
+    */
+    'cancel' => [
+        'free_minutes' => (int) env('OJEKIN_CANCEL_FREE_MINUTES', 2),
+        'fee' => (int) env('OJEKIN_CANCEL_FEE', 5000),
+        'late_grace_minutes' => (int) env('OJEKIN_CANCEL_LATE_GRACE', 5),
+        'wait_minutes' => (int) env('OJEKIN_WAIT_MINUTES', 5),
+    ],
+
+    // Pembayaran: komisi aplikasi dari tarif perjalanan & batas isi saldo.
+    'payment' => [
+        'commission_percent' => (int) env('OJEKIN_COMMISSION_PERCENT', 10),
+        'topup_min' => 10000,
+        'topup_max' => 1000000,
+    ],
 ];

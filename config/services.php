@@ -29,6 +29,13 @@ return [
     ],
 
     // Rute jalan (OSRM). Kosongkan OSRM_URL untuk memakai perkiraan garis lurus × 1,3.
+    // Midtrans Snap (isi saldo OjekinPay). Kosongkan server key untuk mematikan.
+    'midtrans' => [
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'client_key' => env('MIDTRANS_CLIENT_KEY'),
+        'production' => (bool) env('MIDTRANS_PRODUCTION', false),
+    ],
+
     'osrm' => [
         'url' => env('OSRM_URL', 'https://router.project-osrm.org'),
         'profile' => env('OSRM_PROFILE', 'driving'),

@@ -236,3 +236,20 @@ class SheetCard extends StatelessWidget {
         ),
       );
 }
+
+/// Label kecil metode bayar: OjekinPay / Tunai.
+class PayTag extends StatelessWidget {
+  const PayTag(this.wallet, {super.key});
+  final bool wallet;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: wallet ? const Color(0xFFE8F0FF) : const Color(0xFFFFF4DB),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(wallet ? '👛 OjekinPay' : '💵 Tunai',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: wallet ? const Color(0xFF2F5FBF) : const Color(0xFF8A5B00))),
+      );
+}

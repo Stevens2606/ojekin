@@ -76,7 +76,7 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
     padding: 10px 16px; border-radius: 10px; box-shadow: var(--shadow);
     font-size: .95rem;
 }
-.toast.error { background: var(--red); }
+.toast.error { background: var(--red); color: var(--white); margin: 0; font-size: .95rem; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -1033,3 +1033,133 @@ a.place-row:hover .place-go { text-decoration: underline; }
     .mini-cards.three { grid-template-columns: 1fr 1fr; }
     .mini-cards.three .mini-card.accent { grid-column: 1 / -1; }
 }
+
+/* ---------- Chat penumpang <-> driver (v17) ---------- */
+.chat-btn { position: relative; gap: 8px; font-weight: 700; }
+.chat-badge {
+    display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+    border-radius: 99px; background: var(--red); color: var(--white); font-size: .72rem; font-weight: 800;
+}
+.chat-badge[hidden] { display: none; }
+.chat-panel {
+    position: fixed; z-index: 1500; right: 20px; bottom: 20px; width: 380px; height: min(560px, calc(100dvh - 100px));
+    display: flex; flex-direction: column; background: var(--white); border-radius: 18px; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(10, 30, 20, .3); animation: rise .2s ease;
+}
+.chat-panel[hidden] { display: none; }
+.chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; background: var(--green); color: var(--white); }
+.chat-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--white); color: var(--green-dark); display: grid; place-items: center; font-weight: 800; font-size: .8rem; flex: none; }
+.chat-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.chat-title small { opacity: .85; font-size: .75rem; }
+.chat-close { border: 0; background: rgba(255,255,255,.18); color: var(--white); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
+.chat-close:hover { background: rgba(255,255,255,.3); }
+.chat-body { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; background: #eef3f0; }
+.chat-empty { margin: auto; text-align: center; color: var(--muted); font-size: .88rem; max-width: 26ch; }
+.chat-msg { max-width: 80%; padding: 8px 11px 5px; border-radius: 14px; box-shadow: 0 1px 1px rgba(0,0,0,.06); animation: rise .15s ease; }
+.chat-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .93rem; }
+.chat-msg small { display: block; text-align: right; font-size: .68rem; color: var(--muted); margin-top: 2px; }
+.chat-msg.theirs { align-self: flex-start; background: var(--white); border-bottom-left-radius: 4px; }
+.chat-msg.mine { align-self: flex-end; background: #d6f5e3; border-bottom-right-radius: 4px; }
+.chat-tick { font-weight: 700; letter-spacing: -2px; margin-left: 3px; }
+.chat-tick.read { color: #2f6fdf; }
+.chat-quick { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px 0; background: var(--white); scrollbar-width: none; }
+.chat-quick[hidden] { display: none; }
+.chat-quick .chip {
+    flex: none; border: 1px solid var(--line); background: var(--white); border-radius: 99px; padding: 6px 11px;
+    font: inherit; font-size: .8rem; cursor: pointer; color: var(--green-dark); white-space: nowrap;
+}
+.chat-quick .chip:hover { background: var(--green-soft); border-color: #b9dcc8; }
+.chat-form { display: flex; gap: 8px; padding: 10px; background: var(--white); }
+.chat-form[hidden] { display: none; }
+.chat-form input { flex: 1; min-width: 0; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 99px; font: inherit; }
+.chat-form input:focus { outline: 2px solid var(--green); border-color: transparent; }
+.chat-send { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: var(--green); color: var(--white); font-size: 1.05rem; cursor: pointer; }
+.chat-send:disabled { opacity: .6; }
+.chat-closed { margin: 0; padding: 12px; text-align: center; font-size: .85rem; color: var(--muted); background: var(--white); }
+@media (max-width: 640px) {
+    .chat-panel { inset: 0; width: auto; height: auto; border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+    .chat-head { padding-top: calc(12px + env(safe-area-inset-top)); }
+}
+
+/* ---------- Pembatalan & waktu tunggu (v19) ---------- */
+.cancel-hint { display: block; text-align: center; font-size: .8rem; color: var(--muted); margin-top: -4px; }
+.cancel-hint.paid { color: #9b1c1c; font-weight: 600; }
+.arrived-banner { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: #e8f6ee; border: 1.5px solid #c3e6d2; color: var(--green-dark); font-size: .9rem; animation: rise .2s ease; }
+.quote-fee { margin: -4px 0 10px; font-size: .82rem; color: #8a5b00; background: #fff6e0; padding: 6px 10px; border-radius: 8px; }
+.quote-fee[hidden] { display: none; }
+.cancel-dialog { width: min(440px, calc(100vw - 24px)); border: 0; border-radius: 20px; padding: 0; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.cancel-dialog::backdrop { background: rgba(14, 30, 22, .45); }
+.cancel-form { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.cancel-form h2 { margin: 0; font-size: 1.2rem; }
+.cancel-policy { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; font-size: .88rem; }
+.cancel-policy.free { background: var(--green-soft); color: var(--green-dark); }
+.cancel-policy.paid { background: #fdecec; color: #9b1c1c; }
+.cancel-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cancel-form legend { font-weight: 700; margin-bottom: 6px; font-size: .92rem; }
+.reason-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; }
+.reason-opt:has(input:checked) { border-color: var(--green); background: var(--green-soft); }
+.reason-opt input { accent-color: var(--green); width: 18px; height: 18px; margin: 0; }
+.cancel-note { padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; font: inherit; }
+.cancel-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.arrive-btn { border-color: var(--green); color: var(--green-dark); font-weight: 700; }
+.wait-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #fff6e0; border: 1px solid #f3d38b; color: #5c3b00; }
+.wait-box div { display: flex; flex-direction: column; }
+.wait-box small { font-size: .8rem; opacity: .85; }
+.wait-clock { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wait-clock.done { color: var(--red); }
+.tag-amber { background: #fff4db; color: #8a5b00; }
+
+/* ---------- Saldo OjekinPay & metode bayar (v20) ---------- */
+.wallet-page { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.wallet-hero { background: linear-gradient(135deg, var(--green), var(--green-dark)); color: var(--white); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 10px 30px rgba(11, 138, 74, .25); }
+.wallet-hero small { opacity: .85; font-weight: 600; }
+.wallet-hero b { font-size: 2.2rem; font-weight: 800; letter-spacing: -.5px; }
+.wallet-hero span { opacity: .9; font-size: .88rem; }
+.wallet-hero.minus { background: linear-gradient(135deg, #c0392b, #8e2a20); }
+.wallet-stats .mini-card { background: var(--white); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.wallet-stats .mini-card.accent { background: var(--green-soft); }
+.wallet-card { background: var(--white); border-radius: var(--radius); padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 10px; }
+.wallet-card[hidden] { display: none; }
+.wallet-card h2 { margin: 0; font-size: 1.05rem; }
+.amount-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.chip-amount { border: 1.5px solid var(--line); background: var(--white); border-radius: 12px; padding: 10px 4px; font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer; color: var(--ink); }
+.chip-amount.active { border-color: var(--green); background: var(--green-soft); color: var(--green-dark); }
+.amount-input { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; }
+.amount-input:focus-within { border-color: var(--green); }
+.amount-input span { font-weight: 700; color: var(--muted); }
+.amount-input input { border: 0; outline: 0; font: inherit; font-size: 1.2rem; font-weight: 700; padding: 12px 0; width: 100%; background: transparent; }
+.topup-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+#btn-midtrans { display: flex; flex-direction: column; gap: 2px; line-height: 1.2; }
+#btn-midtrans small { font-weight: 500; opacity: .85; font-size: .78rem; }
+.tx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tx { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tx:last-child { border-bottom: 0; }
+.tx-ico { width: 38px; height: 38px; border-radius: 12px; background: var(--bg); display: grid; place-items: center; flex: none; }
+.tx-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tx-body small { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.tx-amt { text-align: right; display: flex; flex-direction: column; flex: none; }
+.tx-amt small { color: var(--muted); font-size: .75rem; }
+.tx.in .tx-amt b { color: var(--green-dark); }
+.tx.out .tx-amt b { color: #9b1c1c; }
+.tx-actions { display: flex; gap: 6px; flex: none; }
+.btn-small { padding: 6px 10px; font-size: .82rem; min-height: 0; }
+.tx-empty { padding: 8px 0; }
+.wallet-home { display: flex; align-items: center; gap: 12px; background: var(--white); border-radius: 16px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); text-decoration: none; color: var(--ink); }
+.wallet-home .wh-ico { width: 40px; height: 40px; border-radius: 12px; background: var(--green-soft); display: grid; place-items: center; font-size: 1.2rem; }
+.wallet-home div { flex: 1; display: flex; flex-direction: column; }
+.wallet-home small { color: var(--muted); font-size: .8rem; }
+.wallet-home b { font-size: 1.1rem; }
+.wallet-home.minus b { color: #9b1c1c; }
+.wallet-home .wh-cta { color: var(--green); font-weight: 700; font-size: .9rem; }
+/* Pilihan metode bayar di estimasi */
+.pay-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+.pay-opt { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--white); cursor: pointer; text-align: left; font: inherit; color: var(--ink); }
+.pay-opt b { font-size: .92rem; }
+.pay-opt small { color: var(--muted); font-size: .76rem; }
+.pay-opt.active { border-color: var(--green); background: var(--green-soft); }
+.pay-opt.short small { color: #9b1c1c; }
+.pay-tag { display: inline-block; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e8f0ff; color: #2f5fbf; }
+.pay-tag.cash { background: #fff4db; color: #8a5b00; }
+@media (max-width: 480px) { .amount-chips { grid-template-columns: repeat(2, 1fr); } }
+a.quote-fee { display: block; text-decoration: none; font-weight: 600; }
+a.quote-fee[hidden] { display: none; }

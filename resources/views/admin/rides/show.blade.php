@@ -8,13 +8,15 @@
     $fmt = fn ($t) => $t?->translatedFormat('d M Y, H:i:s');
     $steps = [
         ['Dipesan', $ride->created_at, 'Penumpang membuat pesanan'],
-        ['Diterima driver', $ride->accepted_at, $ride->driver ? $ride->driver->name.' menerima pesanan' : null],
+        ['Diterima driver', $ride->accepted_at, $ride->driver ? $ride->driver->name.' menerima pesanan'.($ride->pickup_eta_at ? ' · perkiraan tiba '.$ride->pickup_eta_at->format('H:i') : '') : null],
+        ['Driver tiba di titik jemput', $ride->arrived_at, null],
         ['Penumpang dijemput', $ride->picked_up_at, null],
         ['Selesai', $ride->completed_at, null],
     ];
     if ($ride->status === 'cancelled') {
         $steps[] = ['Dibatalkan', $ride->cancelled_at ?? $ride->updated_at,
-            ($ride->cancelled_by === 'admin' ? 'Oleh admin' : 'Oleh penumpang').($ride->cancel_reason ? ': '.$ride->cancel_reason : '')];
+            (['admin' => 'Oleh admin', 'driver' => 'Oleh driver'][$ride->cancelled_by] ?? 'Oleh penumpang').($ride->cancel_reason ? ': '.$ride->cancel_reason : '')
+            .($ride->cancel_fee ? ' · biaya Rp '.number_format($ride->cancel_fee, 0, ',', '.') : '')];
     }
     $minutes = $ride->completed_at && $ride->picked_up_at ? $ride->picked_up_at->diffInMinutes($ride->completed_at) : null;
 @endphp
@@ -45,7 +47,12 @@
                 <dt>Jemput</dt><dd>{{ $ride->pickup_address ?? '-' }}</dd>
                 <dt>Tujuan</dt><dd>{{ $ride->dest_address ?? '-' }}</dd>
                 <dt>Jarak</dt><dd>{{ number_format($ride->distance_km, 2, ',', '.') }} km @if ($minutes !== null) · {{ $minutes }} menit di perjalanan @endif</dd>
-                <dt>Harga</dt><dd><b>{{ $rp($ride->price) }}</b> (tunai)</dd>
+                <dt>Harga</dt><dd><b>{{ $rp($ride->price) }}</b> ({{ $ride->payment_method === 'wallet' ? 'OjekinPay' : 'tunai' }})
+                    @if ($ride->extra_fee) <br><small class="muted">termasuk biaya pembatalan sebelumnya {{ $rp($ride->extra_fee) }}</small> @endif</dd>
+                @if ($ride->status === 'completed' && $ride->commission)
+                    <dt>Komisi aplikasi</dt><dd>{{ $rp($ride->commission) }}</dd>
+                    <dt>Pendapatan driver</dt><dd>{{ $rp($ride->driver_earning) }}</dd>
+                @endif
                 @if ($ride->rating)
                     <dt>Rating</dt>
                     <dd><span class="stars-static sm">{{ str_repeat('★', $ride->rating) }}<span class="off">{{ str_repeat('★', 5 - $ride->rating) }}</span></span>

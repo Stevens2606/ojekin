@@ -78,7 +78,7 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
-        return response()->json(['user' => self::userArray($request->user())]);
+        return response()->json(['user' => self::userArray($request->user()->fresh())]);
     }
 
     /** Data akun sendiri (termasuk email & status online). */
@@ -98,6 +98,7 @@ class AuthController extends Controller
             'lat' => $user->lat,
             'lng' => $user->lng,
             'rating' => $user->isDriver() ? $user->ratingSummary() : null,
+            'balance' => (int) $user->balance,
         ];
     }
 

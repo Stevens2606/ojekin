@@ -60,9 +60,15 @@
             </div>
             <div class="quote-price">
                 <span class="price" id="quote-price">-</span>
-                <small>Bayar tunai</small>
+                <small id="quote-pay">Bayar tunai</small>
             </div>
         </div>
+        <p class="quote-fee" id="quote-fee" hidden></p>
+        <div class="pay-methods" id="pay-methods" hidden>
+            <button type="button" class="pay-opt" data-method="cash"><b>💵 Tunai</b><small>Bayar ke driver</small></button>
+            <button type="button" class="pay-opt" data-method="wallet"><b>👛 OjekinPay</b><small id="pay-wallet-sub">Saldo -</small></button>
+        </div>
+        <a href="{{ route('wallet.index') }}" class="quote-fee" id="pay-topup" hidden>Saldo OjekinPay kurang. Isi saldo dulu ›</a>
 
         <button type="button" class="btn btn-primary btn-block btn-lg" id="btn-order" disabled>Pesan Ojek</button>
     </div>
@@ -77,8 +83,10 @@
     window.OJEKIN_PASSENGER = {
         activeRide: @json($activeRide),
         prefillDest: @json($prefillDest ?? null),
+        cancelReasons: @json(\App\Services\CancellationPolicy::PASSENGER_REASONS),
         focusDest: @json($focusDest ?? false),
         urls: {
+            chat: @json(url('/pesanan/__ID__/chat')),
             quote: @json(route('passenger.quote')),
             store: @json(route('passenger.rides.store')),
             current: @json(route('passenger.rides.current')),
@@ -87,5 +95,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/passenger.js') }}?v=10"></script>
+<script src="{{ asset('js/passenger.js') }}?v=14"></script>
 @endpush

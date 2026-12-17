@@ -17,6 +17,7 @@ import '../../widgets/map_widgets.dart';
 import '../../widgets/profile_sheet.dart';
 import '../account/history_screen.dart';
 import '../account/profile_screen.dart';
+import '../chat/chat_screen.dart';
 
 class DriverHome extends StatefulWidget {
   const DriverHome({super.key});
@@ -45,7 +46,24 @@ class _DriverHomeState extends State<DriverHome> {
   int? acceptingId;
   bool advancing = false;
 
+  // Chat dengan penumpang
+  late final ChatWatcher chat = ChatWatcher(api, onChange: (n, from) {
+    if (!mounted) return;
+    setState(() => chatUnread = n);
+    if (from != null) toast(context, '💬 Pesan baru dari $from');
+  });
+  int chatUnread = 0;
+  static const _quickReplies = [
+    'Saya sudah di titik jemput',
+    'Saya sedang menuju lokasimu',
+    'Mohon tunggu sebentar, jalan macet',
+    'Saya pakai jaket hijau Ojekin',
+  ];
+
   Timer? _poll;
+  Timer? _waitTick;
+  DateTime? _waitDeadline;
+  bool arriving = false;
   StreamSubscription<LatLng>? _gpsSub;
   DateTime _lastSent = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -62,7 +80,9 @@ class _DriverHomeState extends State<DriverHome> {
   @override
   void dispose() {
     _poll?.cancel();
+    _waitTick?.cancel();
     _gpsSub?.cancel();
+    chat.stop();
     super.dispose();
   }
 
@@ -152,7 +172,10 @@ class _DriverHomeState extends State<DriverHome> {
       toast(context, 'Pesanan #${prev.id} sudah tidak aktif.');
     }
     setState(() => activeRide = r);
+    _syncWait(r);
     if (r == null) {
+      chat.stop();
+      chatUnread = 0;
       leg.clear();
       setState(() {
         mainRoute = [];
@@ -160,6 +183,7 @@ class _DriverHomeState extends State<DriverHome> {
       });
       return;
     }
+    chat.watch(r.id, r.passenger?.name);
     if (prev?.id != r.id) {
       routes.route(r.pickup.point, r.dest.point).then((info) {
         if (mounted && activeRide?.id == r.id) setState(() => mainRoute = info?.coords ?? [r.pickup.point, r.dest.point]);
@@ -206,7 +230,9 @@ class _DriverHomeState extends State<DriverHome> {
       if (!mounted) return;
       final updated = Ride.fromJson(Map<String, dynamic>.from(res['active']));
       if (updated.status == 'completed') {
-        toast(context, 'Perjalanan selesai. Pendapatan +${updated.priceLabel} 🎉');
+        toast(context, updated.paidByWallet
+            ? 'Perjalanan selesai. ${updated.driverEarningLabel} masuk ke saldo OjekinPay-mu 🎉'
+            : 'Perjalanan selesai. Terima tunai ${updated.priceLabel} dari penumpang 🎉');
         _setActive(null, silent: true);
         _loadFeed();
       } else {
@@ -222,6 +248,120 @@ class _DriverHomeState extends State<DriverHome> {
     } finally {
       if (mounted) setState(() => advancing = false);
     }
+  }
+
+  // ---------------------------------------------------------------- sampai & tunggu penumpang
+
+  void _syncWait(Ride? r) {
+    if (r == null || r.status != 'accepted' || !r.arrived) {
+      _waitTick?.cancel();
+      _waitTick = null;
+      _waitDeadline = null;
+      return;
+    }
+    _waitDeadline = DateTime.now().add(Duration(seconds: r.waitSecondsLeft ?? 0));
+    _waitTick ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  int get _waitLeft => _waitDeadline == null ? 0 : _waitDeadline!.difference(DateTime.now()).inSeconds.clamp(0, 3600);
+
+  Future<void> _arrive() async {
+    final r = activeRide;
+    if (r == null) return;
+    setState(() => arriving = true);
+    try {
+      final res = await api.post('/driver/pesanan/${r.id}/tiba');
+      if (!mounted) return;
+      _setActive(Ride.fromJson(Map<String, dynamic>.from(res['active'])));
+      toast(context, 'Penumpang diberi tahu kamu sudah tiba 📍');
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => arriving = false);
+    }
+  }
+
+  Future<void> _noShow() async {
+    final r = activeRide;
+    if (r == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Penumpang tidak datang?'),
+        content: const Text('Pesanan akan dibatalkan dan penumpang dikenai biaya pembatalan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tunggu lagi')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, batalkan', style: TextStyle(color: OjColors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => arriving = true);
+    try {
+      final res = await api.post('/driver/pesanan/${r.id}/batal');
+      if (!mounted) return;
+      toast(context, (res['message'] as String?) ?? 'Pesanan dibatalkan.');
+      _setActive(null, silent: true);
+      _loadFeed();
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => arriving = false);
+    }
+  }
+
+  Widget _waitSection(Ride r) {
+    if (!r.arrived) {
+      return OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: OjColors.greenDark,
+          side: const BorderSide(color: OjColors.green, width: 1.5),
+        ),
+        onPressed: arriving ? null : _arrive,
+        icon: const Icon(Icons.place_outlined),
+        label: const Text('Saya sudah sampai di titik jemput'),
+      );
+    }
+    final left = _waitLeft;
+    final mm = (left ~/ 60).toString().padLeft(2, '0');
+    final ss = (left % 60).toString().padLeft(2, '0');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF6E0),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFF3D38B)),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Menunggu penumpang', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF5C3B00))),
+              Text(left > 0 ? 'Penumpang sudah diberi tahu kamu tiba.' : 'Waktu tunggu habis. Kamu boleh membatalkan tanpa sanksi.',
+                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF5C3B00))),
+            ]),
+          ),
+          Text('$mm:$ss',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: left > 0 ? const Color(0xFF5C3B00) : OjColors.red,
+              )),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        style: OutlinedButton.styleFrom(foregroundColor: OjColors.red, side: const BorderSide(color: OjColors.red)),
+        onPressed: left > 0 || arriving ? null : _noShow,
+        child: const Text('Batalkan: penumpang tidak datang'),
+      ),
+    ]);
   }
 
   // ---------------------------------------------------------------- peta
@@ -359,6 +499,15 @@ class _DriverHomeState extends State<DriverHome> {
     );
   }
 
+  Future<void> _openChat(int rideId, String name) async {
+    chat.paused = true;
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => ChatScreen(api: api, rideId: rideId, otherName: name, quickReplies: _quickReplies),
+    ));
+    chat.paused = false;
+    chat.markRead();
+  }
+
   Widget _statusHeader(AppUser user) => Column(children: [
         Row(children: [
           Expanded(
@@ -418,7 +567,9 @@ class _DriverHomeState extends State<DriverHome> {
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  Text(n.passenger?.name ?? 'Penumpang', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Flexible(child: Text(n.passenger?.name ?? 'Penumpang', style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 6),
+                  PayTag(n.paidByWallet),
                   const Spacer(),
                   Text(n.priceLabel, style: const TextStyle(fontWeight: FontWeight.w800, color: OjColors.greenDark, fontSize: 16)),
                 ]),
@@ -454,7 +605,7 @@ class _DriverHomeState extends State<DriverHome> {
         StatusPill(r.status, r.statusLabel),
       ]),
       const SizedBox(height: 10),
-      if (pos != null) EtaBox(eta: eta, toPickup: toPickup, forDriver: true),
+      if (pos != null && !(toPickup && r.arrived)) EtaBox(eta: eta, toPickup: toPickup, forDriver: true),
       const SizedBox(height: 10),
       if (p != null)
         Card(
@@ -482,14 +633,24 @@ class _DriverHomeState extends State<DriverHome> {
             ),
           ),
         ),
+      if (p != null) ...[
+        const SizedBox(height: 8),
+        ChatButton(name: p.name, unread: chatUnread, onTap: () => _openChat(r.id, p.name)),
+      ],
       const SizedBox(height: 10),
       RouteLines(pickup: r.pickup.label, dest: r.dest.label),
       const SizedBox(height: 10),
-      PriceBox(distanceKm: r.distanceKm, priceLabel: r.priceLabel, caption: 'Terima tunai'),
+      PriceBox(distanceKm: r.distanceKm, priceLabel: r.priceLabel, caption: r.paidByWallet ? 'Dibayar OjekinPay' : 'Terima tunai'),
       const SizedBox(height: 8),
-      Text(toPickup ? '💡 Menuju titik jemput (penanda hijau).' : '💡 Antar penumpang ke tujuan (penanda merah).',
+      Text(
+          toPickup
+              ? (r.arrived ? '💡 Tekan "Penumpang sudah dijemput" setelah penumpang naik.' : '💡 Menuju titik jemput (penanda hijau). Tekan "sudah sampai" begitu tiba.')
+              : (r.paidByWallet
+                  ? '💡 Antar ke tujuan (penanda merah). Sudah dibayar lewat OjekinPay, jangan tagih tunai.'
+                  : '💡 Antar ke tujuan (penanda merah). Tagih tunai ${r.priceLabel} saat tiba.'),
           style: const TextStyle(color: OjColors.muted, fontSize: 12.5)),
       const SizedBox(height: 10),
+      if (toPickup) ...[_waitSection(r), const SizedBox(height: 8)],
       FilledButton.icon(
         onPressed: advancing ? null : _advance,
         icon: Icon(toPickup ? Icons.check_circle_outline : Icons.flag_outlined),

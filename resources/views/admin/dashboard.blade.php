@@ -27,8 +27,8 @@
 @endif
 
 <div class="kpi-grid">
-    <div class="kpi"><small>Pendapatan hari ini</small><b>{{ $rp($stats['revenue_today']) }}</b><span>{{ $stats['completed_today'] }} perjalanan selesai</span></div>
-    <div class="kpi"><small>Pendapatan bulan ini</small><b>{{ $rp($stats['revenue_month']) }}</b><span>{{ now()->translatedFormat('F Y') }}</span></div>
+    <div class="kpi"><small>Pendapatan hari ini</small><b>{{ $rp($stats['revenue_today']) }}</b><span>{{ $stats['completed_today'] }} perjalanan · komisi {{ $rp($stats['commission_today']) }}</span></div>
+    <div class="kpi"><small>Pendapatan bulan ini</small><b>{{ $rp($stats['revenue_month']) }}</b><span>{{ now()->translatedFormat('F Y') }} · komisi {{ $rp($stats['commission_month']) }}</span></div>
     <div class="kpi"><small>Pesanan hari ini</small><b>{{ $stats['rides_today'] }}</b><span>{{ $stats['cancelled_today'] }} dibatalkan</span></div>
     <div class="kpi kpi-live"><small>Sedang berjalan</small><b>{{ $stats['rides_active'] }}</b><span>pesanan aktif sekarang</span></div>
     <div class="kpi"><small>Driver online</small><b>{{ $stats['drivers_online'] }}</b><span>dari {{ $stats['drivers'] }} driver aktif</span></div>

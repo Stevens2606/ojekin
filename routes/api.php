@@ -14,10 +14,13 @@
 
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\HomeController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\PassengerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RouteController;
+use App\Http\Controllers\WalletController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.')->group(function () {
@@ -36,8 +39,15 @@ Route::prefix('v1')->name('api.')->group(function () {
         Route::get('/pengguna/{user}', [ProfileController::class, 'public'])->name('users.profile');
         Route::get('/rute', [RouteController::class, 'show'])->name('route');
 
+        Route::get('/saldo', [WalletController::class, 'show'])->name('wallet.show');
+        Route::post('/saldo/isi', [WalletController::class, 'topup'])->middleware('throttle:10,1')->name('wallet.topup');
+        Route::post('/saldo/isi/{topup}/cek', [WalletController::class, 'check'])->middleware('throttle:30,1')->name('wallet.check');
+        Route::get('/pesanan/{ride}/chat', [ChatController::class, 'index'])->name('chat.index');
+        Route::post('/pesanan/{ride}/chat', [ChatController::class, 'store'])->middleware('throttle:30,1')->name('chat.store');
+
         // Penumpang
         Route::middleware('role:passenger')->prefix('penumpang')->name('passenger.')->group(function () {
+            Route::get('/beranda', [HomeController::class, 'passenger'])->name('home');
             Route::post('/estimasi', [PassengerController::class, 'quote'])->name('quote');
             Route::post('/pesan', [PassengerController::class, 'store'])->name('rides.store');
             Route::get('/pesanan-aktif', [PassengerController::class, 'current'])->name('rides.current');
@@ -48,11 +58,14 @@ Route::prefix('v1')->name('api.')->group(function () {
 
         // Driver
         Route::middleware('role:driver')->prefix('driver')->name('driver.')->group(function () {
+            Route::get('/beranda', [HomeController::class, 'driver'])->name('home');
             Route::post('/status', [DriverController::class, 'toggleOnline'])->name('status');
             Route::post('/lokasi', [DriverController::class, 'updateLocation'])->name('location');
             Route::get('/simulasi/pesanan-terdekat', [DriverController::class, 'simulationTarget'])->name('simulation.target');
             Route::get('/pesanan', [DriverController::class, 'feed'])->name('feed');
             Route::post('/pesanan/{ride}/terima', [DriverController::class, 'accept'])->name('rides.accept');
+            Route::post('/pesanan/{ride}/tiba', [DriverController::class, 'arrive'])->name('rides.arrive');
+            Route::post('/pesanan/{ride}/batal', [DriverController::class, 'noShow'])->name('rides.no_show');
             Route::post('/pesanan/{ride}/jemput', [DriverController::class, 'pickup'])->name('rides.pickup');
             Route::post('/pesanan/{ride}/selesai', [DriverController::class, 'complete'])->name('rides.complete');
         });

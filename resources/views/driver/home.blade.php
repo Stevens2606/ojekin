@@ -28,6 +28,12 @@
     </div>
 </section>
 
+<a href="{{ route('wallet.index') }}" class="wallet-home {{ $balance < 0 ? 'minus' : '' }}">
+    <span class="wh-ico">👛</span>
+    <div><small>{{ $balance < 0 ? 'Saldo minus: komisi tunai belum disetor' : 'Saldo OjekinPay' }}</small><b>{{ \App\Support\Money::rupiah($balance) }}</b></div>
+    <span class="wh-cta">{{ $balance < 0 ? 'Lunasi ›' : 'Lihat ›' }}</span>
+</a>
+
 @if ($driver->isPending())
     <div class="verify-banner">
         <b>🛂 Akunmu sedang diverifikasi admin.</b>
@@ -50,7 +56,7 @@
 <section class="home-section">
     <h2>Hari ini</h2>
     <div class="mini-cards three">
-        <div class="mini-card accent"><small>Pendapatan</small><b>{{ $rp($today['earnings']) }}</b></div>
+        <div class="mini-card accent"><small>Pendapatan bersih</small><b>{{ $rp($today['earnings']) }}</b></div>
         <div class="mini-card"><small>Perjalanan</small><b>{{ $today['trips'] }}</b></div>
         <div class="mini-card"><small>Jarak</small><b>{{ number_format($today['km'], 1, ',', '.') }} km</b></div>
     </div>

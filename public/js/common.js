@@ -440,5 +440,193 @@ window.Ojekin = (function () {
         if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showProfile(el.dataset.profileId); }
     });
 
-    return { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute };
+    // ---------- Chat penumpang <-> driver ----------
+    /**
+     * Panel chat per pesanan. Pemakaian:
+     *   const chat = createChat(urlTemplate('/pesanan/__ID__/chat'), quickReplies);
+     *   chat.watch(rideId, namaLawan)  // pantau pesan belum dibaca (badge)
+     *   chat.applyBadge()              // panggil setelah panel dirender ulang
+     *   chat.stop()                    // pesanan selesai/hilang
+     * Tombol dengan atribut [data-chat-open] membuka panel;
+     * elemen [data-chat-badge] menampilkan jumlah belum dibaca.
+     */
+    function createChat(urlTemplate, quickReplies = []) {
+        const st = { rideId: null, other: '', unread: 0, lastId: 0, readUpTo: 0, canSend: true, open: false, peekTimer: null, openTimer: null, sending: false };
+        let panel = null;
+        const url = () => urlTemplate.replace('__ID__', st.rideId);
+
+        function build() {
+            panel = document.createElement('aside');
+            panel.className = 'chat-panel';
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute('aria-label', 'Chat');
+            panel.hidden = true;
+            panel.innerHTML = `
+                <header class="chat-head">
+                    <span class="chat-avatar"></span>
+                    <div class="chat-title"><b></b><small>Chat pesanan</small></div>
+                    <button type="button" class="chat-close" aria-label="Tutup chat">✕</button>
+                </header>
+                <div class="chat-body" aria-live="polite"></div>
+                <div class="chat-quick"></div>
+                <form class="chat-form">
+                    <input type="text" maxlength="1000" placeholder="Tulis pesan…" autocomplete="off" aria-label="Tulis pesan">
+                    <button type="submit" class="chat-send" aria-label="Kirim">➤</button>
+                </form>
+                <p class="chat-closed" hidden>Perjalanan sudah selesai, chat ditutup.</p>`;
+            document.body.appendChild(panel);
+            panel.querySelector('.chat-close').addEventListener('click', close);
+            panel.querySelector('.chat-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = panel.querySelector('.chat-form input');
+                send(input.value);
+            });
+            panel.querySelector('.chat-quick').innerHTML = quickReplies
+                .map(q => `<button type="button" class="chip">${escapeHtml(q)}</button>`).join('');
+            panel.querySelector('.chat-quick').addEventListener('click', (e) => {
+                const b = e.target.closest('.chip');
+                if (b) send(b.textContent);
+            });
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.open) close(); });
+        }
+
+        function initials(name) {
+            return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+        }
+
+        function bubble(m) {
+            const ticks = m.mine ? `<span class="chat-tick ${m.id <= st.readUpTo ? 'read' : ''}" data-tick="${m.id}" title="${m.id <= st.readUpTo ? 'Dibaca' : 'Terkirim'}">${m.id <= st.readUpTo ? '✓✓' : '✓'}</span>` : '';
+            return `<div class="chat-msg ${m.mine ? 'mine' : 'theirs'}" data-id="${m.id}">
+                <p>${escapeHtml(m.body)}</p><small>${escapeHtml(m.time || '')} ${ticks}</small></div>`;
+        }
+
+        function render(messages, replace = false) {
+            const body = panel.querySelector('.chat-body');
+            if (replace) body.innerHTML = '';
+            if (replace && !messages.length) {
+                body.innerHTML = `<p class="chat-empty">Belum ada pesan. Sapa ${escapeHtml(st.other || 'lawan bicaramu')} atau pakai balasan cepat di bawah 👇</p>`;
+            }
+            if (messages.length) {
+                const empty = body.querySelector('.chat-empty');
+                if (empty) empty.remove();
+                const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+                body.insertAdjacentHTML('beforeend', messages.filter(m => !body.querySelector(`[data-id="${m.id}"]`)).map(bubble).join(''));
+                if (replace || nearBottom || messages.some(m => m.mine)) body.scrollTop = body.scrollHeight;
+            }
+            // Perbarui centang dibaca
+            body.querySelectorAll('[data-tick]').forEach(t => {
+                const read = Number(t.dataset.tick) <= st.readUpTo;
+                t.classList.toggle('read', read);
+                t.textContent = read ? '✓✓' : '✓';
+            });
+            const closed = !st.canSend;
+            panel.querySelector('.chat-form').hidden = closed;
+            panel.querySelector('.chat-quick').hidden = closed;
+            panel.querySelector('.chat-closed').hidden = !closed;
+        }
+
+        async function fetchMessages(replace = false) {
+            if (!st.rideId) return;
+            try {
+                const res = await api(url() + '?after_id=' + (replace ? 0 : st.lastId));
+                st.canSend = res.can_send;
+                st.readUpTo = res.read_up_to || 0;
+                if (res.other) st.other = res.other;
+                if (res.messages.length) st.lastId = res.messages[res.messages.length - 1].id;
+                render(res.messages, replace);
+                st.unread = 0;
+                applyBadge();
+            } catch (e) { /* coba lagi */ }
+        }
+
+        async function open() {
+            if (!st.rideId) return;
+            if (!panel) build();
+            st.open = true;
+            panel.hidden = false;
+            document.body.classList.add('chat-open');
+            panel.querySelector('.chat-avatar').textContent = initials(st.other);
+            panel.querySelector('.chat-title b').textContent = st.other || 'Chat';
+            st.lastId = 0;
+            await fetchMessages(true);
+            panel.querySelector('.chat-title b').textContent = st.other || 'Chat';
+            panel.querySelector('.chat-avatar').textContent = initials(st.other);
+            if (st.canSend) panel.querySelector('.chat-form input').focus();
+            clearInterval(st.openTimer);
+            st.openTimer = setInterval(() => fetchMessages(false), 3000);
+        }
+
+        function close() {
+            st.open = false;
+            clearInterval(st.openTimer);
+            if (panel) panel.hidden = true;
+            document.body.classList.remove('chat-open');
+        }
+
+        async function send(text) {
+            const body = String(text || '').trim();
+            if (!body || st.sending || !st.rideId) return;
+            st.sending = true;
+            const input = panel.querySelector('.chat-form input');
+            const btn = panel.querySelector('.chat-send');
+            btn.disabled = true;
+            try {
+                const res = await api(url(), 'POST', { body });
+                input.value = '';
+                st.lastId = Math.max(st.lastId, res.message.id);
+                render([res.message]);
+            } catch (e) {
+                toast(e.message, true);
+            } finally {
+                st.sending = false;
+                btn.disabled = false;
+                if (st.canSend) input.focus();
+            }
+        }
+
+        async function peek() {
+            if (!st.rideId || st.open || document.hidden) return;
+            try {
+                const res = await api(url() + '?peek=1');
+                if (res.unread > st.unread) toast(`💬 Pesan baru dari ${st.other || 'lawan bicaramu'}`);
+                st.unread = res.unread;
+                st.canSend = res.can_send;
+                applyBadge();
+            } catch (e) { /* abaikan */ }
+        }
+
+        function applyBadge() {
+            document.querySelectorAll('[data-chat-badge]').forEach(b => {
+                b.textContent = st.unread > 9 ? '9+' : String(st.unread);
+                b.hidden = st.unread === 0;
+            });
+        }
+
+        function watch(rideId, otherName) {
+            if (otherName) st.other = otherName;
+            if (st.rideId === rideId) { applyBadge(); return; }
+            stop();
+            st.rideId = rideId;
+            st.unread = 0;
+            peek();
+            st.peekTimer = setInterval(peek, 5000);
+        }
+
+        function stop() {
+            clearInterval(st.peekTimer);
+            close();
+            st.rideId = null;
+            st.unread = 0;
+            st.lastId = 0;
+            applyBadge();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('[data-chat-open]')) { e.preventDefault(); e.stopPropagation(); open(); }
+        }, true);
+
+        return { watch, stop, open, close, applyBadge };
+    }
+
+    return { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat };
 })();

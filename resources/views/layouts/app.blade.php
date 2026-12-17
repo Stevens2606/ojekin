@@ -23,7 +23,7 @@
     <title>@yield('title', 'Ojekin') · Ojekin</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=16">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=21">
 </head>
 <body class="@yield('body_class')">
     <header class="topbar">
@@ -62,6 +62,10 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                         <span>Riwayat</span>
                     </a>
+                    <a href="{{ route('wallet.index') }}" class="{{ request()->routeIs('wallet.*') ? 'active' : '' }}" title="Saldo OjekinPay">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5V17a2 2 0 0 0 2 2h14V8H6.5A2.5 2.5 0 0 1 4 7.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="16" cy="13.5" r="1.3" fill="currentColor"/></svg>
+                        <span>{{ \App\Support\Money::rupiah((int) $me->balance) }}</span>
+                    </a>
                 @endif
                 <a href="{{ route('profile') }}" class="user-chip {{ request()->routeIs('profile') ? 'active' : '' }}" title="Profil saya">
                     <span class="user-avatar">{{ $initials }}</span>
@@ -96,7 +100,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="{{ asset('js/common.js') }}?v=11"></script>
+    <script src="{{ asset('js/common.js') }}?v=13"></script>
     {{-- Banner "Pasang Ojekin" (muncul otomatis bila browser mendukung) --}}
     <div class="install-banner" id="install-banner" role="dialog" aria-label="Pasang aplikasi Ojekin" hidden>
         <img src="{{ asset('icons/icon-192.png') }}" alt="" width="40" height="40">

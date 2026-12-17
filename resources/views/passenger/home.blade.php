@@ -22,6 +22,12 @@
     </a>
 </section>
 
+<a href="{{ route('wallet.index') }}" class="wallet-home">
+    <span class="wh-ico">👛</span>
+    <div><small>Saldo OjekinPay</small><b>{{ \App\Support\Money::rupiah($balance) }}</b></div>
+    <span class="wh-cta">Isi saldo ›</span>
+</a>
+
 {{-- Pesanan yang sedang berjalan --}}
 @if ($activeRide)
     <a href="{{ route('passenger.book') }}" class="active-card">

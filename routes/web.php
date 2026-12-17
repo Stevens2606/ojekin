@@ -4,17 +4,24 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboard;
 use App\Http\Controllers\Admin\RideController as AdminRides;
 use App\Http\Controllers\Admin\UserController as AdminUsers;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\PassengerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RouteController;
+use App\Http\Controllers\WalletController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return Auth::check() ? redirect(Auth::user()->homeRoute()) : redirect()->route('login');
 });
+
+// Notifikasi pembayaran dari server Midtrans (tanpa login & tanpa CSRF, diverifikasi dengan tanda tangan).
+Route::post('/midtrans/notifikasi', [WalletController::class, 'notify'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->middleware('throttle:60,1')->name('midtrans.notify');
 
 // ---------- Tamu (belum login) ----------
 Route::middleware('guest')->group(function () {
@@ -34,6 +41,15 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('throttle:6,1')->name('profile.password');
     Route::get('/pengguna/{user}', [ProfileController::class, 'public'])
         ->middleware('throttle:60,1')->name('users.profile');
+    // Chat penumpang <-> driver (keduanya memakai rute yang sama)
+    Route::get('/pesanan/{ride}/chat', [ChatController::class, 'index'])->name('chat.index');
+    Route::post('/pesanan/{ride}/chat', [ChatController::class, 'store'])->middleware('throttle:30,1')->name('chat.store');
+    // Saldo OjekinPay (penumpang & driver)
+    Route::get('/saldo', [WalletController::class, 'index'])->name('wallet.index');
+    Route::get('/saldo/data', [WalletController::class, 'show'])->name('wallet.show');
+    Route::post('/saldo/isi', [WalletController::class, 'topup'])->middleware('throttle:10,1')->name('wallet.topup');
+    Route::post('/saldo/isi/{topup}/cek', [WalletController::class, 'check'])->middleware('throttle:30,1')->name('wallet.check');
+
     Route::get('/rute', [RouteController::class, 'show'])->middleware('throttle:60,1')->name('route');
 
     // Penumpang
@@ -69,6 +85,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/simulasi/pesanan-terdekat', [DriverController::class, 'simulationTarget'])->name('simulation.target');
         Route::get('/pesanan', [DriverController::class, 'feed'])->name('feed');
         Route::post('/pesanan/{ride}/terima', [DriverController::class, 'accept'])->name('rides.accept');
+        Route::post('/pesanan/{ride}/tiba', [DriverController::class, 'arrive'])->name('rides.arrive');
+        Route::post('/pesanan/{ride}/batal', [DriverController::class, 'noShow'])->name('rides.no_show');
         Route::post('/pesanan/{ride}/jemput', [DriverController::class, 'pickup'])->name('rides.pickup');
         Route::post('/pesanan/{ride}/selesai', [DriverController::class, 'complete'])->name('rides.complete');
     });

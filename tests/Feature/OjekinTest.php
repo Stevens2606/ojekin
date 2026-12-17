@@ -93,7 +93,7 @@ class OjekinTest extends TestCase
         $this->actingAs($driver)->postJson("/driver/pesanan/{$ride->id}/jemput")->assertOk();
 
         // Setelah dijemput, penumpang tidak bisa membatalkan
-        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/batal")->assertStatus(409);
+        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/batal", ['reason' => 'change_plan'])->assertStatus(409);
 
         $this->actingAs($driver)->postJson("/driver/pesanan/{$ride->id}/selesai")
             ->assertOk()->assertJsonPath('active.status', 'completed');
@@ -106,8 +106,8 @@ class OjekinTest extends TestCase
         $passenger = $this->passenger();
         $ride = $this->rideFor($passenger);
 
-        $this->actingAs($this->passenger())->postJson("/penumpang/pesanan/{$ride->id}/batal")->assertNotFound();
-        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/batal")
+        $this->actingAs($this->passenger())->postJson("/penumpang/pesanan/{$ride->id}/batal", ['reason' => 'change_plan'])->assertNotFound();
+        $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/batal", ["reason" => "change_plan"])
             ->assertOk()->assertJsonPath('ride.status', 'cancelled');
     }
 

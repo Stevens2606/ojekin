@@ -1,6 +1,6 @@
 /* Halaman penumpang: pilih titik di peta, lihat harga, pesan, pantau driver. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml } = window.Ojekin;
+    const { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, createChat } = window.Ojekin;
     const cfg = window.OJEKIN_PASSENGER;
     const POLL_MS = 3000;
 
@@ -8,6 +8,12 @@
     const $ = (id) => document.getElementById(id);
     const routeLine = createRouteLine(map);
     const liveLeg = createLiveLeg(map);   // sisa rute motor -> jemput / tujuan
+    const chat = createChat(cfg.urls.chat, [
+        'Saya sudah di titik jemput',
+        'Mohon tunggu sebentar ya',
+        'Lokasi saya sesuai titik di peta',
+        'Terima kasih!',
+    ]);
 
     const state = {
         target: 'pickup',                 // titik yang sedang dipilih: pickup | dest
@@ -299,7 +305,7 @@
     // ---------- Estimasi harga ----------
     async function requestQuote() {
         $('btn-order').disabled = true;
-        if (!state.pickup || !state.dest) { $('quote').hidden = true; return; }
+        if (!state.pickup || !state.dest) { $('quote').hidden = true; state.quote = null; renderPay(); return; }
 
         const seq = ++state.quoteSeq;
         try {
@@ -308,16 +314,43 @@
             $('quote-distance').textContent = q.distance_km.toLocaleString('id-ID') + ' km';
             $('quote-eta').textContent = etaLabel(q.duration_min);
             $('quote-source').textContent = q.source === 'road' ? 'lewat jalan' : 'perkiraan';
+            $('quote-fee').hidden = !(q.pending_fee > 0);
+            $('quote-fee').textContent = q.pending_fee > 0 ? `Termasuk biaya pembatalan sebelumnya ${rupiah(q.pending_fee)}` : '';
             if (q.route) { drawLine({ coords: q.route }); fitPoints(); }
             $('quote-price').textContent = q.price_label;
             $('quote').hidden = false;
-            $('btn-order').disabled = false;
+            state.quote = q;
+            renderPay();
         } catch (e) {
             if (seq !== state.quoteSeq) return;
-            $('quote').hidden = true;
+            $('quote').hidden = true; state.quote = null; renderPay();
             toast(e.message, true);
         }
     }
+
+    // ---------- Metode bayar ----------
+    state.payMethod = (() => { try { return localStorage.getItem('ojekin.pay') || 'cash'; } catch (e) { return 'cash'; } })();
+
+    function renderPay() {
+        const q = state.quote;
+        $('pay-methods').hidden = !q;
+        if (!q) return;
+        const short = q.wallet_enough === false;
+        document.querySelectorAll('.pay-opt').forEach((b) => b.classList.toggle('active', b.dataset.method === state.payMethod));
+        const wallet = document.querySelector('.pay-opt[data-method="wallet"]');
+        wallet.classList.toggle('short', short);
+        $('pay-wallet-sub').textContent = short ? `Saldo ${q.balance_label} · kurang` : `Saldo ${q.balance_label}`;
+        const blocked = state.payMethod === 'wallet' && short;
+        $('pay-topup').hidden = !blocked;
+        $('quote-pay').textContent = state.payMethod === 'wallet' ? 'Pakai OjekinPay' : 'Bayar tunai';
+        $('btn-order').disabled = blocked;
+    }
+
+    document.querySelectorAll('.pay-opt').forEach((b) => b.addEventListener('click', () => {
+        state.payMethod = b.dataset.method;
+        try { localStorage.setItem('ojekin.pay', state.payMethod); } catch (e) { /* abaikan */ }
+        renderPay();
+    }));
 
     function coordsBody() {
         return {
@@ -336,6 +369,7 @@
                 ...coordsBody(),
                 pickup_address: state.pickup.address,
                 dest_address: state.dest.address,
+                payment_method: state.payMethod,
             });
             showRide(res.ride);
             toast('Pesanan dibuat. Mencari driver terdekat…');
@@ -412,17 +446,22 @@
                         ${d.phone ? ` · <a href="tel:${escapeHtml(d.phone)}">${escapeHtml(d.phone)}</a>` : ''}
                     </div>
                     <span class="profile-link">Profil ›</span>
-                </div>`;
+                </div>
+                <button type="button" class="btn btn-block chat-btn" data-chat-open>
+                    💬 Chat dengan ${escapeHtml(d.name.split(' ')[0])}
+                    <span class="chat-badge" data-chat-badge hidden></span>
+                </button>`;
         }
 
+        if (d) chat.watch(ride.id, d.name); else chat.stop();
         $('panel-ride').innerHTML = `
             <div class="ride-box">
                 <div class="ride-head">
                     <h2 style="margin:0">Pesanan #${ride.id}</h2>
                     <span class="status-pill status-${ride.status}">${escapeHtml(ride.status_label)}</span>
                 </div>
-                ${ride.status === 'cancelled' && ride.cancelled_by === 'admin'
-                    ? `<div class="login-alert">Pesanan dibatalkan oleh admin${ride.cancel_reason ? ': ' + escapeHtml(ride.cancel_reason) : '.'}</div>` : ''}
+                ${cancelNote(ride)}
+                ${arrivedBanner(ride)}
                 ${progressSteps(ride.status)}
                 ${etaMode(ride) ? `<div id="eta-slot">${etaHtml(state.eta && state.eta.mode === etaMode(ride) ? state.eta.text : null, etaMode(ride))}</div>` : ''}
                 ${middle}
@@ -432,21 +471,25 @@
                 </div>
                 <div class="quote" style="margin:0">
                     <div><small>Jarak</small><br><b>${ride.distance_km.toLocaleString('id-ID')} km</b></div>
-                    <div style="text-align:right"><small>Bayar tunai</small><br><span class="price">${ride.price_label}</span></div>
+                    <div style="text-align:right"><small>${ride.payment_method === 'wallet' ? (ride.status === 'cancelled' ? 'OjekinPay' : 'Dibayar OjekinPay') : 'Bayar tunai'}</small><br><span class="price">${ride.price_label}</span></div>
                 </div>
                 ${ride.status === 'completed' && d ? ratingSection(ride) : ''}
-                ${canCancel ? `<button type="button" class="btn btn-danger btn-block" id="btn-cancel">Batalkan pesanan</button>` : ''}
+                ${canCancel ? `
+                    <button type="button" class="btn btn-danger btn-block" id="btn-cancel">Batalkan pesanan</button>
+                    <small class="cancel-hint ${ride.cancel_policy && !ride.cancel_policy.free ? 'paid' : ''}">${escapeHtml(cancelHint(ride))}</small>` : ''}
                 ${finished ? `<button type="button" class="btn btn-primary btn-block" id="btn-new">Pesan lagi</button>` : ''}
             </div>`;
 
         if (canCancel) $('btn-cancel').addEventListener('click', cancelRide);
         if (finished) $('btn-new').addEventListener('click', resetOrder);
         if (ride.can_rate) bindRatingForm();
+        chat.applyBadge();
     }
 
     // ---------- Waktu tiba (ETA) langsung ----------
     function etaMode(ride) {
         if (!ride || !ride.driver || ride.driver.lat === null) return null;
+        if (ride.status === 'accepted' && ride.arrived) return null; // banner "driver sudah tiba" yang tampil
         return ride.status === 'accepted' ? 'pickup' : ride.status === 'picked_up' ? 'dest' : null;
     }
 
@@ -550,18 +593,99 @@
         });
     }
 
-    async function cancelRide() {
-        if (!confirm('Yakin mau membatalkan pesanan ini?')) return;
-        const btn = $('btn-cancel');
-        btn.disabled = true;
-        try {
-            const res = await api(cfg.urls.cancel.replace('__ID__', state.ride.id), 'POST');
-            showRide(res.ride);
-        } catch (e) {
-            toast(e.message, true);
-            btn.disabled = false;
-            poll();
+    // ---------- Pembatalan (alasan wajib + peringatan biaya) ----------
+    function cancelHint(ride) {
+        const p = ride.cancel_policy;
+        if (!p) return '';
+        if (p.free && p.free_until) {
+            const t = new Date(p.free_until).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            return `Gratis dibatalkan sampai pukul ${t}.`;
         }
+        if (p.free) return p.reason;
+        return `Membatalkan sekarang dikenai biaya ${rupiah(p.fee)}.`;
+    }
+
+    function feeText(ride, fee) {
+        return ride.payment_method === 'wallet'
+            ? `Biaya pembatalan ${rupiah(fee)} dipotong dari saldo OjekinPay, sisanya dikembalikan.`
+            : `Biaya pembatalan ${rupiah(fee)} ditambahkan ke pesanan berikutnya.`;
+    }
+
+    function cancelNote(ride) {
+        if (ride.status !== 'cancelled' || ride.cancelled_by === 'passenger' || !ride.cancelled_by) {
+            if (ride.status === 'cancelled' && ride.cancel_fee > 0) {
+                return `<div class="login-alert">${feeText(ride, ride.cancel_fee)}</div>`;
+            }
+            return '';
+        }
+        const who = ride.cancelled_by === 'admin' ? 'admin' : 'driver';
+        const fee = ride.cancel_fee > 0 ? ' ' + feeText(ride, ride.cancel_fee) : (ride.payment_method === 'wallet' ? ' Saldo OjekinPay sudah dikembalikan.' : '');
+        return `<div class="login-alert">Pesanan dibatalkan oleh ${who}${ride.cancel_reason ? ': ' + escapeHtml(ride.cancel_reason) : ''}.${fee}</div>`;
+    }
+
+    function arrivedBanner(ride) {
+        if (ride.status !== 'accepted' || !ride.arrived) return '';
+        const left = Math.max(0, ride.wait_seconds_left || 0);
+        const until = new Date(Date.now() + left * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="arrived-banner"><b>📍 Driver sudah tiba di titik jemput!</b>
+            <span>${left > 0 ? `Driver menunggu sampai pukul ${until}. Segera temui driver-mu.` : 'Waktu tunggu habis — driver bisa membatalkan pesanan.'}</span></div>`;
+    }
+
+    let cancelModal = null;
+    function cancelRide() {
+        const ride = state.ride;
+        if (!ride) return;
+        const p = ride.cancel_policy || { free: true, reason: '' };
+        if (!cancelModal) {
+            cancelModal = document.createElement('dialog');
+            cancelModal.className = 'cancel-dialog';
+            document.body.appendChild(cancelModal);
+            cancelModal.addEventListener('click', (e) => { if (e.target === cancelModal) cancelModal.close(); });
+        }
+        const reasons = Object.entries(cfg.cancelReasons || {});
+        cancelModal.innerHTML = `
+            <form method="dialog" class="cancel-form">
+                <h2>Batalkan pesanan?</h2>
+                <div class="cancel-policy ${p.free ? 'free' : 'paid'}">
+                    <b>${p.free ? '✓ Pembatalan gratis' : `⚠️ Dikenai biaya ${rupiah(p.fee)}`}</b>
+                    <span>${escapeHtml(p.reason)}</span>
+                </div>
+                <fieldset>
+                    <legend>Kenapa kamu membatalkan?</legend>
+                    ${reasons.map(([k, label]) => `
+                        <label class="reason-opt"><input type="radio" name="reason" value="${k}"> ${escapeHtml(label)}</label>`).join('')}
+                </fieldset>
+                <input type="text" name="note" maxlength="200" placeholder="Keterangan tambahan (opsional)" class="cancel-note">
+                <div class="cancel-actions">
+                    <button type="button" class="btn" data-close>Tidak jadi</button>
+                    <button type="submit" class="btn btn-danger" data-confirm disabled>${p.free ? 'Batalkan pesanan' : `Batalkan (${rupiah(p.fee)})`}</button>
+                </div>
+            </form>`;
+        const form = cancelModal.querySelector('form');
+        const confirmBtn = form.querySelector('[data-confirm]');
+        form.addEventListener('change', () => { confirmBtn.disabled = !form.reason.value; });
+        form.querySelector('[data-close]').addEventListener('click', () => cancelModal.close());
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Membatalkan…';
+            try {
+                const res = await api(cfg.urls.cancel.replace('__ID__', ride.id), 'POST', {
+                    reason: form.reason.value,
+                    note: form.note.value.trim() || null,
+                });
+                cancelModal.close();
+                showRide(res.ride);
+                toast(res.fee > 0 ? `Pesanan dibatalkan. ${feeText(res.ride, res.fee)}`
+                    : (res.ride.payment_method === 'wallet' ? 'Pesanan dibatalkan. Saldo OjekinPay dikembalikan.' : 'Pesanan dibatalkan.'));
+            } catch (err) {
+                toast(err.message, true);
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = 'Coba lagi';
+                poll();
+            }
+        });
+        cancelModal.showModal();
     }
 
     function resetOrder() {
@@ -569,6 +693,7 @@
         state.ride = null;
         state.eta = null;
         liveLeg.clear();
+        chat.stop();
         ['pickup', 'dest', 'driver'].forEach(k => {
             if (state.markers[k]) { map.removeLayer(state.markers[k]); state.markers[k] = null; }
         });
@@ -577,7 +702,7 @@
         $('pickup-text').value = '';
         $('dest-text').value = '';
         hideSuggestions();
-        $('quote').hidden = true;
+        $('quote').hidden = true; state.quote = null; renderPay();
         $('btn-order').disabled = true;
         $('panel-ride').hidden = true;
         $('panel-order').hidden = false;

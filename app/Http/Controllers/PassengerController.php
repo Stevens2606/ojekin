@@ -3,7 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ride;
+use App\Services\CancellationPolicy;
 use App\Services\FareCalculator;
+use App\Services\HomeSummary;
+use App\Services\Payment\RidePayment;
+use App\Services\Payment\Wallet;
+use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -15,26 +20,7 @@ class PassengerController extends Controller
     /** Beranda penumpang (halaman pertama setelah login). */
     public function home(Request $request)
     {
-        $user = $request->user();
-        $rides = $user->ridesAsPassenger();
-        $monthStart = now()->startOfMonth();
-
-        // Tujuan terakhir yang berbeda-beda (untuk pesan ulang sekali ketuk)
-        $recentDest = (clone $rides)->whereNotNull('dest_address')->latest()->limit(30)
-            ->get(['dest_lat', 'dest_lng', 'dest_address'])
-            ->unique('dest_address')->take(4)->values();
-
-        return view('passenger.home', [
-            'activeRide' => (clone $rides)->active()->with('driver')->latest()->first(),
-            'toRate' => (clone $rides)->where('status', Ride::COMPLETED)->whereNotNull('driver_id')
-                ->whereNull('rating')->where('completed_at', '>=', now()->subDays(7))
-                ->with('driver')->latest('completed_at')->first(),
-            'recentDest' => $recentDest,
-            'month' => [
-                'trips' => (clone $rides)->where('status', Ride::COMPLETED)->where('completed_at', '>=', $monthStart)->count(),
-                'spent' => (int) (clone $rides)->where('status', Ride::COMPLETED)->where('completed_at', '>=', $monthStart)->sum('price'),
-            ],
-        ]);
+        return view('passenger.home', HomeSummary::passenger($request->user()));
     }
 
     /** Peta pemesanan. Bisa diisi tujuan otomatis: ?tujuan_lat=&tujuan_lng=&tujuan= */
@@ -71,8 +57,17 @@ class PassengerController extends Controller
             return response()->json(['message' => 'Titik jemput dan tujuan terlalu dekat.'], 422);
         }
 
+        // Biaya pembatalan sebelumnya (kalau ada) ikut ditagih di pesanan berikutnya.
+        $due = (int) $request->user()->newQuery()->whereKey($request->user()->id)->value('cancel_fee_due');
+        $balance = Wallet::balance($request->user()->id);
+
         return response()->json($quote + [
-            'price_label' => 'Rp '.number_format($quote['price'], 0, ',', '.'),
+            'pending_fee' => $due,
+            'balance' => $balance,
+            'balance_label' => Money::rupiah($balance),
+            'wallet_enough' => $balance >= $quote['price'] + $due,
+            'total' => $quote['price'] + $due,
+            'price_label' => 'Rp '.number_format($quote['price'] + $due, 0, ',', '.'),
         ]);
     }
 
@@ -84,6 +79,9 @@ class PassengerController extends Controller
             'pickup_address' => ['nullable', 'string', 'max:255'],
             'dest_address' => ['nullable', 'string', 'max:255'],
         ]);
+        $method = $request->validate([
+            'payment_method' => ['nullable', 'in:'.RidePayment::CASH.','.RidePayment::WALLET],
+        ])['payment_method'] ?? RidePayment::CASH;
 
         // Rute yang sama dengan estimasi (diambil dari cache), jadi harga = yang dilihat penumpang.
         $road = FareCalculator::quoteByRoad($c['pickup_lat'], $c['pickup_lng'], $c['dest_lat'], $c['dest_lng']);
@@ -94,18 +92,39 @@ class PassengerController extends Controller
 
         $user = $request->user();
 
-        $ride = DB::transaction(function () use ($user, $c, $extra, $quote) {
+        $ride = DB::transaction(function () use ($user, $c, $extra, $quote, $method) {
             // Satu penumpang hanya boleh punya satu pesanan aktif.
             if ($user->ridesAsPassenger()->active()->lockForUpdate()->exists()) {
                 return null;
             }
 
-            return Ride::create($c + $extra + $quote + [
+            // Biaya pembatalan sebelumnya ikut ditagih di pesanan ini.
+            $due = (int) $user->newQuery()->whereKey($user->id)->lockForUpdate()->value('cancel_fee_due');
+
+            // OjekinPay: saldo harus cukup untuk seluruh harga (dipotong sekarang, dikembalikan kalau batal).
+            if ($method === RidePayment::WALLET && Wallet::balance($user->id) < $quote['price'] + $due) {
+                return 'saldo';
+            }
+            if ($due > 0) {
+                $user->newQuery()->whereKey($user->id)->update(['cancel_fee_due' => 0]);
+            }
+
+            $ride = Ride::create($c + $extra + [
+                'distance_km' => $quote['distance_km'],
+                'price' => $quote['price'] + $due,
+                'extra_fee' => $due,
+                'payment_method' => $method,
                 'passenger_id' => $user->id,
                 'status' => Ride::SEARCHING,
             ]);
+            RidePayment::hold($ride);
+
+            return $ride;
         });
 
+        if ($ride === 'saldo') {
+            return response()->json(['message' => 'Saldo OjekinPay tidak cukup. Isi saldo dulu atau pilih Tunai.'], 422);
+        }
         if (! $ride) {
             return response()->json(['message' => 'Kamu masih punya pesanan yang berjalan.'], 409);
         }
@@ -129,19 +148,52 @@ class PassengerController extends Controller
     }
 
     /** Batalkan pesanan: hanya boleh sebelum penumpang dijemput. */
+    /**
+     * Batalkan pesanan. Alasan wajib. Gratis/berbayar mengikuti CancellationPolicy;
+     * biaya dicatat dan ditambahkan ke pesanan berikutnya.
+     */
     public function cancel(Request $request, Ride $ride)
     {
-        abort_unless($ride->passenger_id === $request->user()->id, 404);
+        $user = $request->user();
+        abort_unless($ride->passenger_id === $user->id, 404);
 
-        $updated = Ride::whereKey($ride->id)
-            ->whereIn('status', [Ride::SEARCHING, Ride::ACCEPTED])
-            ->update(['status' => Ride::CANCELLED, 'cancelled_by' => 'passenger', 'cancelled_at' => now(), 'updated_at' => now()]);
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'in:'.implode(',', array_keys(CancellationPolicy::PASSENGER_REASONS))],
+            'note' => ['nullable', 'string', 'max:200'],
+        ], ['reason.required' => 'Pilih alasan pembatalan.', 'reason.in' => 'Pilih alasan pembatalan.']);
 
-        if (! $updated) {
+        $result = DB::transaction(function () use ($ride, $user, $data) {
+            $locked = Ride::whereKey($ride->id)->lockForUpdate()->first();
+            $policy = CancellationPolicy::forPassenger($locked);
+            if (! $policy['allowed']) {
+                return null;
+            }
+
+            $reason = CancellationPolicy::PASSENGER_REASONS[$data['reason']];
+            if (! empty($data['note'])) {
+                $reason .= ': '.trim($data['note']);
+            }
+
+            $locked->update([
+                'status' => Ride::CANCELLED,
+                'cancelled_by' => 'passenger',
+                'cancel_reason' => mb_substr($reason, 0, 255),
+                'cancel_fee' => $policy['fee'],
+                'cancelled_at' => now(),
+            ]);
+            RidePayment::settleCancelled($locked, $policy['fee']);
+
+            return $policy;
+        });
+
+        if (! $result) {
             return response()->json(['message' => 'Pesanan tidak bisa dibatalkan lagi.'], 409);
         }
 
-        return response()->json(['ride' => $ride->fresh(['driver', 'passenger'])->toClientArray()]);
+        return response()->json([
+            'ride' => $ride->fresh(['driver', 'passenger'])->toClientArray(),
+            'fee' => $result['fee'],
+        ]);
     }
 
     /**

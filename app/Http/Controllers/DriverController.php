@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Ride;
 use App\Models\User;
+use App\Services\CancellationPolicy;
 use App\Services\FareCalculator;
+use App\Services\HomeSummary;
+use App\Services\Payment\RidePayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -17,25 +20,8 @@ class DriverController extends Controller
     public function home(Request $request)
     {
         $driver = $request->user();
-        $done = $driver->ridesAsDriver()->where('status', Ride::COMPLETED);
-        $today = now()->startOfDay();
-        $week = now()->startOfWeek();
 
-        return view('driver.home', [
-            'driver' => $driver,
-            'rating' => $driver->ratingSummary(),
-            'activeRide' => $this->activeRide($driver),
-            'today' => [
-                'trips' => (clone $done)->where('completed_at', '>=', $today)->count(),
-                'earnings' => (int) (clone $done)->where('completed_at', '>=', $today)->sum('price'),
-                'km' => round((float) (clone $done)->where('completed_at', '>=', $today)->sum('distance_km'), 1),
-            ],
-            'week' => [
-                'trips' => (clone $done)->where('completed_at', '>=', $week)->count(),
-                'earnings' => (int) (clone $done)->where('completed_at', '>=', $week)->sum('price'),
-            ],
-            'recent' => (clone $done)->with('passenger')->latest('completed_at')->limit(3)->get(),
-        ]);
+        return view('driver.home', ['driver' => $driver] + HomeSummary::driver($driver));
     }
 
     /** Peta kerja driver (GPS, pesanan terdekat, pesanan aktif). */
@@ -139,6 +125,7 @@ class DriverController extends Controller
                     'driver_id' => $driver->id,
                     'status' => Ride::ACCEPTED,
                     'accepted_at' => now(),
+                    'pickup_eta_at' => $this->pickupEta($driver, $ride),
                     'updated_at' => now(),
                 ]) === 1;
         });
@@ -156,10 +143,101 @@ class DriverController extends Controller
         return $this->advance($request, $ride, Ride::ACCEPTED, Ride::PICKED_UP, 'picked_up_at');
     }
 
+    /** Driver sudah sampai di titik jemput (mulai hitung waktu tunggu). */
+    public function arrive(Request $request, Ride $ride)
+    {
+        $driver = $request->user();
+
+        // Kalau posisi driver diketahui, harus benar-benar dekat titik jemput.
+        if ($driver->lat !== null && $ride->driver_id === $driver->id) {
+            $km = FareCalculator::haversine($driver->lat, $driver->lng, $ride->pickup_lat, $ride->pickup_lng);
+            if ($km > 0.5) {
+                return response()->json(['message' => 'Kamu masih '.number_format($km, 1, ',', '.').' km dari titik jemput.'], 422);
+            }
+        }
+
+        $updated = Ride::whereKey($ride->id)
+            ->where('driver_id', $driver->id)
+            ->where('status', Ride::ACCEPTED)
+            ->whereNull('arrived_at')
+            ->update(['arrived_at' => now(), 'updated_at' => now()]);
+
+        if (! $updated) {
+            return response()->json(['message' => 'Status pesanan tidak bisa diubah.'], 409);
+        }
+
+        return response()->json(['active' => $ride->fresh(['driver', 'passenger'])->toClientArray()]);
+    }
+
+    /**
+     * Batalkan karena penumpang tidak datang, setelah menunggu sesuai aturan.
+     * Driver tidak kena sanksi; penumpang dikenai biaya pembatalan.
+     */
+    public function noShow(Request $request, Ride $ride)
+    {
+        $driver = $request->user();
+        abort_unless($ride->driver_id === $driver->id, 404);
+
+        $left = CancellationPolicy::waitSecondsLeft($ride);
+        if ($left === null) {
+            return response()->json(['message' => 'Tandai "sudah sampai" di titik jemput dulu.'], 409);
+        }
+        if ($left > 0) {
+            return response()->json(['message' => 'Tunggu penumpang '.ceil($left / 60).' menit lagi sebelum membatalkan.'], 409);
+        }
+
+        $fee = CancellationPolicy::fee();
+        $updated = DB::transaction(function () use ($ride, $driver, $fee) {
+            $n = Ride::whereKey($ride->id)
+                ->where('driver_id', $driver->id)
+                ->where('status', Ride::ACCEPTED)
+                ->update([
+                    'status' => Ride::CANCELLED,
+                    'cancelled_by' => 'driver',
+                    'cancel_reason' => CancellationPolicy::NO_SHOW,
+                    'cancel_fee' => $fee,
+                    'cancelled_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            if ($n) {
+                RidePayment::settleCancelled(Ride::find($ride->id), $fee);
+            }
+
+            return $n;
+        });
+
+        if (! $updated) {
+            return response()->json(['message' => 'Pesanan tidak bisa dibatalkan.'], 409);
+        }
+
+        return response()->json(['active' => null, 'message' => 'Pesanan dibatalkan: penumpang tidak datang.']);
+    }
+
+    /** Perkiraan driver tiba di titik jemput (garis lurus × 1,3 dengan ±25 km/jam, min. 2 menit). */
+    private function pickupEta(User $driver, Ride $ride): ?\Illuminate\Support\Carbon
+    {
+        if ($driver->lat === null || $driver->lng === null) {
+            return null;
+        }
+        $km = FareCalculator::haversine($driver->lat, $driver->lng, $ride->pickup_lat, $ride->pickup_lng) * FareCalculator::ROAD_FACTOR;
+
+        return now()->addMinutes(max(2, (int) ceil($km / 25 * 60)));
+    }
+
     /** Perjalanan selesai. */
     public function complete(Request $request, Ride $ride)
     {
-        return $this->advance($request, $ride, Ride::PICKED_UP, Ride::COMPLETED, 'completed_at');
+        // Status selesai & pembayaran (komisi, saldo driver) dicatat bersamaan.
+        return DB::transaction(function () use ($request, $ride) {
+            $res = $this->advance($request, $ride, Ride::PICKED_UP, Ride::COMPLETED, 'completed_at');
+            if ($res->getStatusCode() === 200) {
+                RidePayment::settleCompleted($ride->fresh());
+
+                return response()->json(['active' => $ride->fresh(['driver', 'passenger'])->toClientArray()]);
+            }
+
+            return $res;
+        });
     }
 
     /** Ubah status hanya dari status yang benar & hanya oleh driver pemilik pesanan. */
@@ -173,7 +251,7 @@ class DriverController extends Controller
         if (! $updated) {
             $fresh = $ride->fresh();
             $message = $fresh->status === Ride::CANCELLED
-                ? 'Pesanan sudah dibatalkan penumpang.'
+                ? 'Pesanan sudah dibatalkan'.($fresh->cancel_reason ? ': '.$fresh->cancel_reason : '.')
                 : 'Status pesanan tidak bisa diubah.';
 
             return response()->json(['message' => $message], 409);
