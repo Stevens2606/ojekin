@@ -8,6 +8,8 @@ use App\Services\CancellationPolicy;
 use App\Services\FareCalculator;
 use App\Services\HomeSummary;
 use App\Services\Payment\RidePayment;
+use App\Services\Payment\Wallet;
+use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -130,6 +132,12 @@ class DriverController extends Controller
         if ($ride->status === Ride::SEARCHING
             && $tooFar = $this->tooFarFrom($driver, $ride->pickup_lat, $ride->pickup_lng, self::NEARBY_RADIUS_KM, 'titik jemput')) {
             return $tooFar;
+        }
+
+        $balance = Wallet::balance($driver->id);
+        if ($ride->payment_method !== RidePayment::WALLET && RidePayment::debtExceeded($balance)) {
+            return response()->json(['message' => 'Saldomu minus '.Money::rupiah(-$balance).', melewati batas '
+                .Money::rupiah(RidePayment::maxDriverDebt()).'. Isi saldo dulu untuk menerima pesanan tunai.'], 422);
         }
 
         $won = DB::transaction(function () use ($ride, $driver) {

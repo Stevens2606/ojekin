@@ -73,7 +73,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 - **Isi saldo** lewat **Midtrans** (QRIS, GoPay, transfer bank, kartu), bisa dicoba gratis di mode *sandbox*, atau dengan tombol **Isi saldo demo** di mode simulasi
 - **Komisi aplikasi 10%** dari tarif perjalanan:
   - OjekinPay → saldo driver bertambah *tarif − komisi*
-  - Tunai → driver memegang uangnya, jadi komisi dipotong dari saldo driver (saldo bisa minus sampai diisi)
+  - Tunai → driver memegang uangnya, jadi komisi dipotong dari saldo driver (saldo bisa minus; kalau lebih dari **Rp 50.000**, driver hanya bisa menerima pesanan OjekinPay sampai saldo diisi, batasnya diatur dengan `OJEKIN_DRIVER_MAX_DEBT`)
 - Halaman **Saldo** (web & aplikasi): saldo, riwayat transaksi, pendapatan bersih & komisi driver hari ini
 - Admin melihat metode bayar, komisi per pesanan, dan komisi hari ini/bulan ini
 

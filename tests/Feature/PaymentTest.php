@@ -229,4 +229,35 @@ class PaymentTest extends TestCase
         $this->actingAs($admin)->get("/admin/pesanan/{$ride['id']}")->assertOk()->assertSee('Komisi aplikasi');
         $this->actingAs($admin)->get("/admin/pengguna/{$this->driver->id}")->assertOk()->assertSee('Saldo OjekinPay');
     }
+
+    public function test_driver_dengan_minus_melewati_batas_tidak_bisa_menerima_pesanan_tunai(): void
+    {
+        Wallet::post($this->driver->id, -50000, 'commission', 'Komisi');
+        $tunai = $this->order('cash')->json('ride.id');
+
+        // Tepat di batas masih boleh, lewat sedikit ditolak.
+        Wallet::post($this->driver->id, -100, 'commission', 'Komisi');
+        $this->actingAs($this->driver->fresh())->postJson("/driver/pesanan/{$tunai}/terima")->assertStatus(422)
+            ->assertJsonPath('message', 'Saldomu minus Rp 50.100, melewati batas Rp 50.000. Isi saldo dulu untuk menerima pesanan tunai.');
+        $this->assertNull(Ride::find($tunai)->driver_id);
+
+        Wallet::post($this->driver->id, 100, 'topup', 'Isi saldo');
+        $this->actingAs($this->driver->fresh())->postJson("/driver/pesanan/{$tunai}/terima")->assertOk();
+    }
+
+    public function test_driver_dengan_minus_besar_tetap_bisa_menerima_pesanan_ojekinpay(): void
+    {
+        Wallet::post($this->driver->id, -5000000, 'commission', 'Komisi');
+        Wallet::post($this->passenger->id, 100000, 'topup', 'Isi saldo');
+        $id = $this->order('wallet')->json('ride.id');
+
+        $this->actingAs($this->driver->fresh())->postJson("/driver/pesanan/{$id}/terima")->assertOk();
+    }
+
+    public function test_halaman_saldo_memberi_tahu_batas_minus(): void
+    {
+        Wallet::post($this->driver->id, -1000, 'commission', 'Komisi');
+
+        $this->actingAs($this->driver->fresh())->get('/saldo')->assertOk()->assertSee('lebih dari Rp 50.000');
+    }
 }

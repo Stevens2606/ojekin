@@ -20,7 +20,7 @@
     </section>
 
     @if ($isDriver && $summary['balance'] < 0)
-        <div class="login-alert" id="wallet-minus">Saldomu minus karena komisi pesanan tunai belum disetor. Isi saldo untuk melunasinya.</div>
+        <div class="login-alert" id="wallet-minus">Saldomu minus karena komisi pesanan tunai belum disetor. Isi saldo untuk melunasinya. Kalau minusnya lebih dari {{ \App\Support\Money::rupiah(\App\Services\Payment\RidePayment::maxDriverDebt()) }}, kamu tidak bisa menerima pesanan tunai.</div>
     @endif
 
     @if ($isDriver)

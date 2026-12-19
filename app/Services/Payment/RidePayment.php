@@ -28,6 +28,17 @@ class RidePayment
         return (int) config('ojekin.payment.commission_percent', 10);
     }
 
+    public static function maxDriverDebt(): int
+    {
+        return (int) config('ojekin.payment.driver_max_debt');
+    }
+
+    /** Komisi pesanan tunai yang belum disetor driver sudah melewati batas. */
+    public static function debtExceeded(int $balance): bool
+    {
+        return $balance < -self::maxDriverDebt();
+    }
+
     /** Komisi dari tarif perjalanan, dibulatkan ke Rp 100. */
     public static function commissionFor(int $fare): int
     {

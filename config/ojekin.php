@@ -36,6 +36,8 @@ return [
     // Pembayaran: komisi aplikasi dari tarif perjalanan & batas isi saldo.
     'payment' => [
         'commission_percent' => (int) env('OJEKIN_COMMISSION_PERCENT', 10),
+        // Driver yang minusnya melewati ini tidak bisa menerima pesanan tunai (OjekinPay tetap bisa).
+        'driver_max_debt' => (int) env('OJEKIN_DRIVER_MAX_DEBT', 50000),
         'topup_min' => 10000,
         'topup_max' => 1000000,
     ],
