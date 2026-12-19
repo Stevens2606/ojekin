@@ -265,6 +265,10 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 
 .order-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .order-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+/* Tawaran khusus untuk driver ini (hitung mundur) */
+.offer-badge { align-self: flex-start; padding: 3px 10px; border-radius: 99px; background: var(--amber); color: #3b2a00; font-size: .8rem; font-weight: 800; }
+.offer-badge[hidden] { display: none; }
+.order-item.is-offer, .incoming.is-offer { border-color: var(--amber); }
 .order-item:hover { border-color: #c5d6cc; }
 .order-meta { display: flex; justify-content: space-between; font-size: .9rem; }
 .order-meta b { color: var(--green-dark); }

@@ -599,6 +599,7 @@ class _DriverHomeState extends State<DriverHome> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (n.offerEndsAt != null) OfferCountdown(n.offerEndsAt!),
                 Row(children: [
                   Flexible(child: Text(n.passenger?.name ?? 'Penumpang', style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
                   const SizedBox(width: 6),

@@ -40,6 +40,7 @@ class Ride extends Model
         'cancelled_by', 'cancel_reason', 'cancelled_at',
         'pickup_eta_at', 'arrived_at', 'cancel_fee', 'extra_fee',
         'payment_method', 'commission', 'driver_earning', 'paid_at',
+        'open_to_all', 'offered_driver_id', 'offer_expires_at',
     ];
 
     /** Batas panjang ulasan (sama dengan kolom database). */
@@ -64,6 +65,8 @@ class Ride extends Model
             'commission' => 'integer',
             'driver_earning' => 'integer',
             'paid_at' => 'datetime',
+            'open_to_all' => 'boolean',
+            'offer_expires_at' => 'datetime',
             'accepted_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -83,6 +86,11 @@ class Ride extends Model
     public function messages(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(RideMessage::class);
+    }
+
+    public function offers(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(RideOffer::class);
     }
 
     /** Penumpang atau driver pesanan ini. */
@@ -111,6 +119,21 @@ class Ride extends Model
     public function scopeOpen(Builder $query): Builder
     {
         return $query->where('status', self::SEARCHING)->where('created_at', '>', self::searchCutoff());
+    }
+
+    /** Boleh diterima driver ini: sudah dibuka untuk semua, atau sedang ditawarkan kepadanya. */
+    public function scopeAcceptableBy(Builder $query, User $driver): Builder
+    {
+        return $query->open()->where(fn ($q) => $q->where('open_to_all', true)
+            ->orWhere(fn ($w) => $w->where('offered_driver_id', $driver->id)->where('offer_expires_at', '>', now())));
+    }
+
+    /** Sisa detik tawaran khusus untuk satu driver; null kalau pesanan terbuka untuk semua. */
+    public function offerSecondsLeft(): ?int
+    {
+        return $this->open_to_all || $this->offer_expires_at === null
+            ? null
+            : max(0, (int) ceil(now()->diffInSeconds($this->offer_expires_at, false)));
     }
 
     /** Sudah terlalu lama mencari driver. */

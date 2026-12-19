@@ -59,6 +59,22 @@ window.Ojekin = (function () {
         old.forEach(el => { if (remove) remove(el); el.remove(); });
     }
 
+    /** Tampilkan hitung mundur tawaran khusus di [data-offer] dalam el; seconds null = pesanan terbuka untuk semua. */
+    function setOffer(el, seconds) {
+        const badge = el.querySelector('[data-offer]');
+        const offered = seconds !== null && seconds !== undefined;
+        el.classList.toggle('is-offer', offered);
+        badge.hidden = !offered;
+        if (!offered) { delete badge.dataset.deadline; return; }
+        badge.dataset.deadline = Date.now() + seconds * 1000;
+        tickOffer(badge);
+    }
+    function tickOffer(badge) {
+        const left = Math.max(0, Math.ceil((badge.dataset.deadline - Date.now()) / 1000));
+        badge.textContent = left > 0 ? `⚡ Ditawarkan untukmu dulu · ${left} detik` : 'Waktu tawaran habis';
+    }
+    setInterval(() => document.querySelectorAll('[data-offer][data-deadline]').forEach(tickOffer), 1000);
+
     /** Jalankan fn secara berkala, tapi jangan mulai lagi selama yang sebelumnya belum selesai. */
     function noOverlap(fn) {
         let running = null;
@@ -665,5 +681,5 @@ window.Ojekin = (function () {
     }
 
     return {
-        syncList, noOverlap, DEFAULT_POS, isEmulatorPos, api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat };
+        syncList, setOffer, noOverlap, DEFAULT_POS, isEmulatorPos, api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat };
 })();

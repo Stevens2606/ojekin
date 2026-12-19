@@ -33,6 +33,11 @@ return [
         'driver_location_minutes' => (int) env('OJEKIN_DRIVER_LOCATION_MINUTES', 5),
     ],
 
+    // Penugasan otomatis: lama satu driver boleh mempertimbangkan tawaran sebelum pindah ke driver berikutnya.
+    'dispatch' => [
+        'offer_seconds' => (int) env('OJEKIN_OFFER_SECONDS', 15),
+    ],
+
     // Pembayaran: komisi aplikasi dari tarif perjalanan & batas isi saldo.
     'payment' => [
         'commission_percent' => (int) env('OJEKIN_COMMISSION_PERCENT', 10),

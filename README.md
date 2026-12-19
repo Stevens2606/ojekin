@@ -11,7 +11,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-112%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-124%20lulus-0b8a4a)
 
 </div>
 
@@ -50,6 +50,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 - Daftar sebagai **driver** dengan plat nomor kendaraan
 - Tombol **online / offline**
 - Mengirim **lokasi GPS tiap 5 detik**
+- **Penugasan otomatis**: pesanan baru ditawarkan ke driver online **terdekat** dulu dengan hitung mundur **15 detik** (`OJEKIN_OFFER_SECONDS`); kalau tidak diterima, pindah ke driver berikutnya. Setelah semua driver dalam radius 10 km ditawari, pesanan terbuka untuk semua
 - Daftar **pesanan terdekat** (radius 10 km, diurutkan dari yang paling dekat)
 - **Terima pesanan** — aman walau dua driver menekan bersamaan; hanya untuk pesanan dalam radius 10 km
 - Ubah status: **jemput → selesai**, hanya kalau posisi driver memang dekat (≤ 500 m dari titik jemput, ≤ 1 km dari tujuan, atau setelah waktu tempuh wajar lewat supaya pesanan tidak macet)
@@ -415,6 +416,7 @@ app/
 ├── Models/{User,Ride,ApiToken}.php
 └── Services/
     ├── FareCalculator.php        # Haversine & tarif
+    ├── RideDispatcher.php        # penugasan driver otomatis
     └── RouteService.php          # rute jalan OSRM + cache
 routes/
 ├── web.php                       # halaman web
@@ -448,6 +450,7 @@ tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa, Simulation
 - [x] PWA (web bisa di-*install* di HP)
 - [x] Aplikasi Android (Flutter) + API token
 - [x] Aturan pembatalan (alasan, biaya, driver tiba & penumpang tidak datang)
+- [x] Penugasan driver otomatis (terdekat dulu, pindah tiap 15 detik)
 - [x] Pembatalan otomatis pesanan yang terlalu lama mencari driver
 - [ ] Batas jumlah pembatalan
 - [ ] Notifikasi push

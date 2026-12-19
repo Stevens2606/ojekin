@@ -1,6 +1,6 @@
 /* Beranda driver: online/offline, kirim GPS selama online, pesanan masuk + terima. */
 (function () {
-    const { api, toast, escapeHtml, rupiah, syncList, noOverlap, isEmulatorPos } = window.Ojekin;
+    const { api, toast, escapeHtml, rupiah, syncList, setOffer, noOverlap, isEmulatorPos } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER_HOME;
     const $ = (id) => document.getElementById(id);
     let online = cfg.online;
@@ -67,6 +67,7 @@
         const li = document.createElement('li');
         li.className = 'incoming';
         li.innerHTML = `
+            <div class="offer-badge" data-offer hidden></div>
             <div class="incoming-top">
                 <b>${escapeHtml(r.passenger ? r.passenger.name : 'Penumpang')}</b>
                 <span class="incoming-price">${escapeHtml(r.price_label || rupiah(r.price))}</span>
@@ -93,6 +94,7 @@
         syncList(ul, list, {
             create: createIncoming,
             update: (li, r) => {
+                setOffer(li, r.offer_seconds_left);
                 li.querySelector('[data-distance]').textContent =
                     (r.distance_to_pickup_km !== null ? `📍 ${km(r.distance_to_pickup_km)} darimu · ` : '') + `${km(r.distance_km)} perjalanan`;
             },

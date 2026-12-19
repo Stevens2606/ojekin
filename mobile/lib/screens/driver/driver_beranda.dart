@@ -401,6 +401,7 @@ class _DriverBerandaState extends State<DriverBeranda> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(border: Border.all(color: OjColors.line, width: 1.5), borderRadius: BorderRadius.circular(14)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (r.offerEndsAt != null) OfferCountdown(r.offerEndsAt!),
           Row(children: [
             Expanded(child: Text(r.passenger?.name ?? 'Penumpang', style: const TextStyle(fontWeight: FontWeight.w700))),
             Text(r.priceLabel, style: const TextStyle(fontWeight: FontWeight.w800, color: OjColors.greenDark, fontSize: 16)),

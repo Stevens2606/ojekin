@@ -1,6 +1,6 @@
 /* Halaman driver: online/offline, kirim GPS, lihat & terima pesanan, ubah status. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat, syncList, noOverlap, DEFAULT_POS, isEmulatorPos } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat, syncList, setOffer, noOverlap, DEFAULT_POS, isEmulatorPos } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER;
     const POLL_MS = 3000;       // ambil daftar pesanan
     const LOCATION_MS = 5000;   // kirim lokasi GPS
@@ -164,6 +164,7 @@
         const li = document.createElement('li');
         li.className = 'order-item';
         li.innerHTML = `
+            <div class="offer-badge" data-offer hidden></div>
             <div class="order-meta">
                 <span data-distance></span>
                 <b>${escapeHtml(r.price_label)}</b>
@@ -187,6 +188,7 @@
         syncList($('order-list'), list, {
             create: createOrderItem,
             update: (li, r) => {
+                setOffer(li, r.offer_seconds_left);
                 li.querySelector('[data-distance]').textContent = r.distance_to_pickup_km !== null
                     ? `📍 ${r.distance_to_pickup_km.toLocaleString('id-ID')} km darimu` : '';
             },

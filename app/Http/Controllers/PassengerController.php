@@ -9,6 +9,7 @@ use App\Services\FareCalculator;
 use App\Services\HomeSummary;
 use App\Services\Payment\RidePayment;
 use App\Services\Payment\Wallet;
+use App\Services\RideDispatcher;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -119,6 +120,7 @@ class PassengerController extends Controller
                 'payment_method' => $method,
                 'passenger_id' => $user->id,
                 'status' => Ride::SEARCHING,
+                'open_to_all' => false, // ditawarkan bergiliran dulu
             ]);
             RidePayment::hold($ride);
 
@@ -132,6 +134,8 @@ class PassengerController extends Controller
             return response()->json(['message' => 'Kamu masih punya pesanan yang berjalan.'], 409);
         }
 
+        RideDispatcher::advanceAll();
+
         return response()->json(['ride' => $ride->load('driver', 'passenger')->toClientArray()], 201);
     }
 
@@ -140,6 +144,7 @@ class PassengerController extends Controller
     {
         $user = $request->user();
         ExpiredRides::cancel($user);
+        RideDispatcher::advanceAll();
         $ride = $user->ridesAsPassenger()->active()->with('driver', 'passenger')->latest()->first();
 
         // Kalau tidak ada yang aktif, kirim pesanan terakhir yang baru saja selesai/batal

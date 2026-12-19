@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -264,4 +266,41 @@ class LocationStaleNotice extends StatelessWidget {
         child: Text('Posisimu belum diketahui atau sudah lama. Nyalakan GPS, atau pakai Mode simulasi di peta kerja.',
             textAlign: TextAlign.center, style: TextStyle(color: OjColors.muted)),
       );
+}
+
+/// Hitung mundur tawaran pesanan yang khusus untuk driver ini.
+class OfferCountdown extends StatefulWidget {
+  const OfferCountdown(this.endsAt, {super.key});
+  final DateTime endsAt;
+
+  @override
+  State<OfferCountdown> createState() => _OfferCountdownState();
+}
+
+class _OfferCountdownState extends State<OfferCountdown> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = (widget.endsAt.difference(DateTime.now()).inMilliseconds / 1000).ceil();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        left > 0 ? '⚡ Ditawarkan untukmu dulu · $left detik' : 'Waktu tawaran habis',
+        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF8A5A00)),
+      ),
+    );
+  }
 }

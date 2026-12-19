@@ -9,6 +9,7 @@ use App\Services\FareCalculator;
 use App\Services\HomeSummary;
 use App\Services\Payment\RidePayment;
 use App\Services\Payment\Wallet;
+use App\Services\RideDispatcher;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,9 +17,6 @@ use Illuminate\Support\Facades\DB;
 
 class DriverController extends Controller
 {
-    /** Radius pencarian pesanan untuk driver (km, garis lurus). */
-    private const NEARBY_RADIUS_KM = 10;
-
     /** Jarak maksimal ke titik jemput untuk "sudah sampai" & "sudah dijemput" (km). */
     private const PICKUP_RADIUS_KM = 0.5;
 
@@ -94,6 +92,7 @@ class DriverController extends Controller
      */
     public function feed(Request $request)
     {
+        RideDispatcher::advanceAll();
         $driver = $request->user();
         $active = $this->activeRide($driver);
 
@@ -130,7 +129,7 @@ class DriverController extends Controller
             return response()->json(['message' => 'Posisimu sudah lama tidak diperbarui. Nyalakan GPS dulu.'], 422);
         }
         if ($ride->status === Ride::SEARCHING
-            && $tooFar = $this->tooFarFrom($driver, $ride->pickup_lat, $ride->pickup_lng, self::NEARBY_RADIUS_KM, 'titik jemput')) {
+            && $tooFar = $this->tooFarFrom($driver, $ride->pickup_lat, $ride->pickup_lng, RideDispatcher::RADIUS_KM, 'titik jemput')) {
             return $tooFar;
         }
 
@@ -146,7 +145,7 @@ class DriverController extends Controller
                 return false;
             }
 
-            return Ride::whereKey($ride->id)->open()
+            return Ride::whereKey($ride->id)->acceptableBy($driver)
                 ->whereNull('driver_id')
                 ->update([
                     'driver_id' => $driver->id,
@@ -158,7 +157,13 @@ class DriverController extends Controller
         });
 
         if (! $won) {
-            return response()->json(['message' => 'Yah, pesanan ini sudah diambil driver lain atau dibatalkan.'], 409);
+            $open = Ride::whereKey($ride->id)->open()->first();
+
+            return response()->json(['message' => match (true) {
+                $open === null => 'Yah, pesanan ini sudah diambil driver lain atau dibatalkan.',
+                $open->offers()->where('driver_id', $driver->id)->exists() => 'Waktu tawaranmu sudah habis. Pesanan diteruskan ke driver lain.',
+                default => 'Pesanan ini sedang ditawarkan ke driver lain.',
+            }], 409);
         }
 
         return response()->json(['active' => $ride->fresh(['driver', 'passenger'])->toClientArray()]);
@@ -332,7 +337,7 @@ class DriverController extends Controller
         abort_unless(config('ojekin.simulation'), 404);
 
         $driver = $request->user();
-        $rides = Ride::open()->latest()->limit(100)->get();
+        $rides = Ride::acceptableBy($driver)->latest()->limit(100)->get();
         if ($rides->isEmpty()) {
             return response()->json(['ride' => null]);
         }
@@ -356,15 +361,15 @@ class DriverController extends Controller
             ->first();
     }
 
-    /** Pesanan 'searching' dalam radius, diurutkan dari yang paling dekat. */
+    /** Pesanan dalam radius yang boleh diterima driver ini: tawaran khusus dulu, lalu dari yang paling dekat. */
     private function nearbyRides(User $driver): array
     {
-        $query = Ride::open()->with('passenger')->latest();
+        $query = Ride::acceptableBy($driver)->with('passenger')->latest();
 
         if ($driver->lat !== null && $driver->lng !== null) {
             // Saring kasar pakai kotak (bounding box) di database, lalu hitung pasti pakai Haversine.
-            $dLat = self::NEARBY_RADIUS_KM / 111;
-            $dLng = self::NEARBY_RADIUS_KM / (111 * max(cos(deg2rad($driver->lat)), 0.01));
+            $dLat = RideDispatcher::RADIUS_KM / 111;
+            $dLng = RideDispatcher::RADIUS_KM / (111 * max(cos(deg2rad($driver->lat)), 0.01));
             $query->whereBetween('pickup_lat', [$driver->lat - $dLat, $driver->lat + $dLat])
                 ->whereBetween('pickup_lng', [$driver->lng - $dLng, $driver->lng + $dLng]);
         }
@@ -373,14 +378,15 @@ class DriverController extends Controller
             ->map(function (Ride $ride) use ($driver) {
                 $item = $ride->toClientArray();
                 unset($item['passenger']['phone']); // nomor HP baru dibuka setelah pesanan diterima
+                $item['offer_seconds_left'] = $ride->offerSecondsLeft();
                 $item['distance_to_pickup_km'] = $driver->lat !== null
                     ? round(FareCalculator::haversine($driver->lat, $driver->lng, $ride->pickup_lat, $ride->pickup_lng), 2)
                     : null;
 
                 return $item;
             })
-            ->filter(fn ($r) => $r['distance_to_pickup_km'] === null || $r['distance_to_pickup_km'] <= self::NEARBY_RADIUS_KM)
-            ->sortBy('distance_to_pickup_km')
+            ->filter(fn ($r) => $r['distance_to_pickup_km'] === null || $r['distance_to_pickup_km'] <= RideDispatcher::RADIUS_KM)
+            ->sortBy(fn ($r) => [$r['offer_seconds_left'] === null, $r['distance_to_pickup_km']])
             ->values()
             ->take(20)
             ->all();

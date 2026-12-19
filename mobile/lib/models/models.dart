@@ -136,6 +136,7 @@ class Ride {
     this.paymentMethod = 'cash',
     this.driverEarning = 0,
     this.driverEarningLabel = '',
+    this.offerEndsAt,
   });
 
   final int id;
@@ -163,6 +164,9 @@ class Ride {
   final String paymentMethod;
   final int driverEarning;
   final String driverEarningLabel;
+
+  /// Batas waktu tawaran khusus untuk driver ini; null kalau pesanan terbuka untuk semua.
+  final DateTime? offerEndsAt;
 
   bool get paidByWallet => paymentMethod == 'wallet';
 
@@ -196,6 +200,7 @@ class Ride {
         paymentMethod: j['payment_method'] ?? 'cash',
         driverEarning: _i(j['driver_earning']),
         driverEarningLabel: j['driver_earning_label'] ?? '',
+        offerEndsAt: j['offer_seconds_left'] == null ? null : DateTime.now().add(Duration(seconds: _i(j['offer_seconds_left']))),
       );
 }
 
