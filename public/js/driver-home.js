@@ -1,6 +1,6 @@
 /* Beranda driver: online/offline, kirim GPS selama online, pesanan masuk + terima. */
 (function () {
-    const { api, toast, escapeHtml, rupiah, syncList, noOverlap } = window.Ojekin;
+    const { api, toast, escapeHtml, rupiah, syncList, noOverlap, isEmulatorPos } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER_HOME;
     const $ = (id) => document.getElementById(id);
     let online = cfg.online;
@@ -41,9 +41,10 @@
         if (gpsWatch !== null || !navigator.geolocation) return;
         gpsWatch = navigator.geolocation.watchPosition((p) => {
             const now = Date.now();
-            if (now - lastSent < 10000) return;
+            const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+            if (now - lastSent < 10000 || isEmulatorPos(pos)) return;
             lastSent = now;
-            api(cfg.urls.location, 'POST', { lat: p.coords.latitude, lng: p.coords.longitude }).catch(() => {});
+            api(cfg.urls.location, 'POST', pos).catch(() => {});
         }, () => { /* tanpa GPS tetap pakai lokasi terakhir; untuk tes pakai Mode simulasi di peta kerja */ },
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
     }

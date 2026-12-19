@@ -37,7 +37,10 @@ class _DriverHomeState extends State<DriverHome> {
   late bool online = session.user!.isOnline;
   bool simulate = false;
   bool toggling = false;
-  LatLng? pos;
+  late LatLng pos = LocationService.startPosition(session.user!.lat, session.user!.lng);
+
+  /// true kalau [pos] berasal dari GPS / mode simulasi. Hanya itu yang dikirim ke server.
+  bool live = false;
 
   Ride? activeRide;
   List<Ride> nearby = [];
@@ -70,8 +73,6 @@ class _DriverHomeState extends State<DriverHome> {
   @override
   void initState() {
     super.initState();
-    final u = session.user!;
-    if (u.lat != null && u.lng != null) pos = LatLng(u.lat!, u.lng!);
     _poll = Timer.periodic(AppConfig.pollInterval, (_) => _loadFeed());
     _loadFeed(fit: true);
     if (online) _startGps();
@@ -92,13 +93,13 @@ class _DriverHomeState extends State<DriverHome> {
     if (simulate || _gpsSub != null) return;
     try {
       final stream = await LocationService.stream();
-      _gpsSub = stream.listen((p) => _moveTo(p), onError: (e) {
+      _gpsSub = stream.listen((p) => simulate ? null : _moveTo(p), onError: (e) {
         if (mounted) toast(context, 'GPS: $e', error: true);
       });
       final first = await LocationService.current();
-      _moveTo(first, force: true);
+      if (!simulate) _moveTo(first, force: true);
     } catch (e) {
-      if (mounted) toast(context, '$e Nyalakan "Mode simulasi" untuk tes tanpa GPS.', error: true);
+      if (mounted && !simulate) toast(context, '$e Nyalakan "Mode simulasi" untuk tes tanpa GPS.', error: true);
     }
   }
 
@@ -110,7 +111,10 @@ class _DriverHomeState extends State<DriverHome> {
   /// Pindahkan posisi motor & kirim ke server (maks. tiap 5 detik, kecuali dipaksa).
   Future<void> _moveTo(LatLng p, {bool force = false}) async {
     if (!mounted) return;
-    setState(() => pos = p);
+    setState(() {
+      pos = p;
+      live = true;
+    });
     _updateEta();
     final now = DateTime.now();
     if (!force && now.difference(_lastSent) < AppConfig.locationInterval) return;
@@ -124,8 +128,7 @@ class _DriverHomeState extends State<DriverHome> {
 
   /// Pastikan server tahu posisi terbaru sebelum aksi yang dicek jaraknya.
   Future<void> _syncPosition() async {
-    final p = pos;
-    if (p != null) await _moveTo(p, force: true);
+    if (live) await _moveTo(pos, force: true);
   }
 
   Future<void> _toggleOnline(bool value) async {
@@ -149,9 +152,13 @@ class _DriverHomeState extends State<DriverHome> {
   }
 
   void _setSimulate(bool v) {
-    setState(() => simulate = v);
+    setState(() {
+      simulate = v;
+      live = false; // setelah simulasi dimatikan, tunggu GPS asli lagi
+    });
     if (v) {
       _stopGps();
+      _moveTo(pos, force: true);
       toast(context, 'Mode simulasi: ketuk peta untuk menggeser posisimu.');
     } else if (online) {
       _startGps();
@@ -203,7 +210,7 @@ class _DriverHomeState extends State<DriverHome> {
   Future<void> _updateEta() async {
     final r = activeRide;
     final p = pos;
-    if (r == null || p == null) return;
+    if (r == null) return;
     final toPickup = r.status == 'accepted';
     final e = await leg.update(p, toPickup ? r.pickup.point : r.dest.point);
     if (mounted && activeRide?.id == r.id && activeRide?.status == r.status) setState(() => eta = e);
@@ -380,7 +387,7 @@ class _DriverHomeState extends State<DriverHome> {
     if (!_mapReady) return;
     final r = activeRide;
     final pts = <LatLng>[
-      if (pos != null) pos!,
+      pos,
       if (r != null) ...[r.pickup.point, r.dest.point, ...mainRoute, ...leg.remaining],
       if (r == null) ...nearby.take(5).map((n) => n.pickup.point),
     ];
@@ -432,7 +439,7 @@ class _DriverHomeState extends State<DriverHome> {
             FlutterMap(
               mapController: map,
               options: MapOptions(
-                initialCenter: pos ?? const LatLng(-6.1754, 106.8272),
+                initialCenter: pos,
                 initialZoom: 15,
                 interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
                 onMapReady: () {
@@ -464,7 +471,7 @@ class _DriverHomeState extends State<DriverHome> {
                           child: const Icon(Icons.person_pin_circle, color: OjColors.amber, size: 30),
                         ),
                       ),
-                  if (pos != null) bikeMarker(pos!, me: true),
+                  bikeMarker(pos, me: true),
                 ]),
                 attribution(),
               ],
@@ -615,7 +622,7 @@ class _DriverHomeState extends State<DriverHome> {
         StatusPill(r.status, r.statusLabel),
       ]),
       const SizedBox(height: 10),
-      if (pos != null && !(toPickup && r.arrived)) EtaBox(eta: eta, toPickup: toPickup, forDriver: true),
+      if (!(toPickup && r.arrived)) EtaBox(eta: eta, toPickup: toPickup, forDriver: true),
       const SizedBox(height: 10),
       if (p != null)
         Card(

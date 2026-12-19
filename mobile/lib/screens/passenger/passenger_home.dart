@@ -82,7 +82,7 @@ class _PassengerHomeState extends State<PassengerHome> {
     'Terima kasih!',
   ];
 
-  static const _fallbackCenter = LatLng(-6.1754, 106.8272); // Monas
+  static const _fallbackCenter = LocationService.defaultCenter;
 
   @override
   void initState() {

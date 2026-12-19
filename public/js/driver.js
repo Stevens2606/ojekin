@@ -1,13 +1,15 @@
 /* Halaman driver: online/offline, kirim GPS, lihat & terima pesanan, ubah status. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat, syncList, noOverlap } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat, syncList, noOverlap, DEFAULT_POS, isEmulatorPos } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER;
     const POLL_MS = 3000;       // ambil daftar pesanan
     const LOCATION_MS = 5000;   // kirim lokasi GPS
 
     const $ = (id) => document.getElementById(id);
-    const hasPos = cfg.driver.lat !== null && cfg.driver.lng !== null;
-    const map = createMap('map', hasPos ? [cfg.driver.lat, cfg.driver.lng] : undefined, 15);
+    const savedPos = { lat: cfg.driver.lat, lng: cfg.driver.lng };
+    const hasPos = savedPos.lat !== null && savedPos.lng !== null && !isEmulatorPos(savedPos);
+    const startPos = hasPos ? savedPos : { ...DEFAULT_POS };
+    const map = createMap('map', [startPos.lat, startPos.lng], 15);
     const routeLine = createRouteLine(map);
     const liveLeg = createLiveLeg(map);
     const chat = createChat(cfg.urls.chat, [
@@ -21,7 +23,8 @@
     const state = {
         online: cfg.driver.is_online,
         simulation: false,
-        pos: hasPos ? { lat: cfg.driver.lat, lng: cfg.driver.lng } : null,
+        pos: startPos,
+        live: false,                  // true kalau pos berasal dari GPS / mode simulasi; hanya itu yang dikirim ke server
         lastSent: null,
         gpsWatch: null,
         me: null,                     // marker posisi driver
@@ -32,7 +35,6 @@
 
     // ---------- Marker posisi saya ----------
     function drawMe() {
-        if (!state.pos) return;
         if (state.active) setTimeout(updateDriverEta, 0);
         if (state.me) {
             state.me.setLatLng([state.pos.lat, state.pos.lng]);
@@ -45,8 +47,8 @@
     drawMe();
 
     $('btn-center').addEventListener('click', () => {
-        if (state.pos) map.setView([state.pos.lat, state.pos.lng], 16);
-        else toast('Posisi belum diketahui. Izinkan GPS atau pakai mode simulasi.', true);
+        map.setView([state.pos.lat, state.pos.lng], 16);
+        if (!state.live && !hasPos) toast('Posisi belum diketahui. Izinkan GPS atau pakai mode simulasi.', true);
     });
 
     // ---------- Online / offline ----------
@@ -79,17 +81,22 @@
     });
 
     // ---------- GPS asli ----------
+    const gpsUnavailable = () => toast('GPS tidak tersedia. Nyalakan "Mode simulasi" untuk tes di laptop.', true);
+
     function startGps() {
         if (state.simulation || state.gpsWatch !== null || !navigator.geolocation) return;
         state.gpsWatch = navigator.geolocation.watchPosition(
             (p) => {
                 if (state.simulation) return;
-                const first = !state.pos;
-                state.pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+                const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+                if (isEmulatorPos(pos)) return gpsUnavailable();
+                const first = !state.live;
+                state.pos = pos;
+                state.live = true;
                 drawMe();
                 if (first) map.setView([state.pos.lat, state.pos.lng], 16);
             },
-            () => toast('GPS tidak tersedia. Nyalakan "Mode simulasi" untuk tes di laptop.', true),
+            gpsUnavailable,
             { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
         );
     }
@@ -100,7 +107,7 @@
 
     /** Kirim lokasi ke server (dipanggil tiap 5 detik). */
     async function sendLocation(force = false) {
-        if (!state.pos) return;
+        if (!state.live) return;
         if (!state.online && !state.active) return;
         const same = state.lastSent && state.lastSent.lat === state.pos.lat && state.lastSent.lng === state.pos.lng;
         if (same && !force) return;
@@ -117,7 +124,8 @@
         $('sim-banner').hidden = !state.simulation;
         updateSimTools();
         if (!state.simulation) stopAutoDrive();
-        if (state.simulation) stopGps();
+        state.live = state.simulation; // setelah simulasi dimatikan, tunggu GPS asli lagi
+        if (state.simulation) { stopGps(); sendLocation(true); }
         else if (state.online || state.active) startGps();
     });
 

@@ -74,7 +74,15 @@ window.Ojekin = (function () {
     }
 
     /** Peta dasar OpenStreetMap. Default: Jakarta. */
-    function createMap(elId, center = [-6.2, 106.8166], zoom = 13) {
+    /** Titik awal peta & driver kalau belum ada GPS: Monas, Jakarta. */
+    const DEFAULT_POS = { lat: -6.1754, lng: 106.8272 };
+
+    /** Lokasi bawaan emulator Android / DevTools (kantor Google, California): bukan GPS asli. */
+    const EMULATOR_POS = { lat: 37.4219983, lng: -122.084 };
+    const EMULATOR_RADIUS_KM = 10;
+    const isEmulatorPos = (p) => distKm(p, EMULATOR_POS) < EMULATOR_RADIUS_KM;
+
+    function createMap(elId, center = [DEFAULT_POS.lat, DEFAULT_POS.lng], zoom = 13) {
         const map = L.map(elId, { zoomControl: false }).setView(center, zoom);
         L.control.zoom({ position: 'bottomright' }).addTo(map);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -657,5 +665,5 @@ window.Ojekin = (function () {
     }
 
     return {
-        syncList, noOverlap, api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat };
+        syncList, noOverlap, DEFAULT_POS, isEmulatorPos, api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat };
 })();
