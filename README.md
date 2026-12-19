@@ -11,7 +11,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-90%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-112%20lulus-0b8a4a)
 
 </div>
 

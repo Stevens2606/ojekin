@@ -73,7 +73,7 @@
             state.online = res.is_online;
             toast(state.online ? 'Kamu online. Semangat narik!' : 'Kamu offline.');
             if (state.online) { startGps(); sendLocation(true); }
-            else stopGps();
+            else { stopGps(); state.live = state.simulation; } // posisi lama jangan dikirim saat online lagi
             poll();
         } catch (err) {
             toast(err.message, true);
@@ -84,7 +84,12 @@
     });
 
     // ---------- GPS asli ----------
-    const gpsUnavailable = () => toast('GPS tidak tersedia. Nyalakan "Mode simulasi" untuk tes di laptop.', true);
+    let gpsWarned = false; // cukup sekali sampai GPS berhasil, jangan tiap laporan GPS
+    function gpsUnavailable() {
+        if (gpsWarned) return;
+        gpsWarned = true;
+        toast('GPS tidak tersedia. Nyalakan "Mode simulasi" untuk tes di laptop.', true);
+    }
 
     function startGps() {
         if (state.simulation || state.gpsWatch !== null || !navigator.geolocation) return;
@@ -96,6 +101,7 @@
                 const first = !state.live;
                 state.pos = pos;
                 state.live = true;
+                gpsWarned = false;
                 drawMe();
                 if (first) map.setView([state.pos.lat, state.pos.lng], 16);
             },

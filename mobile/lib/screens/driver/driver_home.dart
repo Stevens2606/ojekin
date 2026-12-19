@@ -151,7 +151,10 @@ class _DriverHomeState extends State<DriverHome> {
         toast(context, 'Kamu online. Pesanan terdekat akan muncul di sini.');
       } else {
         _stopGps();
-        setState(() => nearby = []);
+        setState(() {
+          nearby = [];
+          live = simulate; // posisi lama jangan dikirim saat online lagi
+        });
       }
     } catch (e) {
       if (mounted) toast(context, errorText(e), error: true);

@@ -136,6 +136,7 @@ class _DriverBerandaState extends State<DriverBeranda> {
     if (_gps != null) return;
     try {
       final stream = await LocationService.stream();
+      if (!mounted || onMap || !online || _gps != null) return; // keadaan bisa berubah selama menunggu izin
       _gps = stream.listen((p) {
         _lastPos = p;
         if (DateTime.now().difference(_lastSent).inSeconds >= 10) _sendPosition(p);
@@ -152,7 +153,7 @@ class _DriverBerandaState extends State<DriverBeranda> {
 
   void _heartbeat() {
     final p = _lastPos;
-    if (!online || p == null) return;
+    if (!online || onMap || p == null) return;
     if (DateTime.now().difference(_lastSent) >= AppConfig.locationHeartbeat) _sendPosition(p);
   }
 
