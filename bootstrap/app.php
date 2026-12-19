@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // CSS/JS diblokir browser sebagai "mixed content" dan GPS tidak jalan).
         $middleware->trustProxies(at: '*');
 
+        // Ganti password mengeluarkan sesi web di perangkat lain.
+        $middleware->authenticateSessions();
+
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
             'active' => \App\Http\Middleware\EnsureAccountActive::class,

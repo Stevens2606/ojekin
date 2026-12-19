@@ -11,7 +11,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-124%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-135%20lulus-0b8a4a)
 
 </div>
 
@@ -60,6 +60,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 
 ### 👤 Profil
 - Halaman **Profil saya**: statistik, ulasan (driver), ubah nama / no. HP / plat, dan ganti password
+- **Lupa password**: tautan sekali pakai dikirim ke email, berlaku 60 menit; setelah diganti, semua perangkat harus masuk lagi
 - Ketuk kartu driver / penumpang saat perjalanan untuk melihat **profilnya** (rating, jumlah perjalanan, ulasan terbaru, jumlah pembatalan)
 - Profil hanya bisa dilihat oleh orang yang **pernah satu perjalanan**; email & lokasi tidak ditampilkan
 
@@ -113,6 +114,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 | Method | Endpoint | Keterangan |
 |---|---|---|
 | POST | `/login`, `/daftar` | dapat token |
+| POST | `/lupa-password`, `/ganti-password` | kirim tautan ke email & ganti password dengan token dari tautan |
 | GET | `/me` · POST `/logout` | akun yang sedang login |
 | POST | `/penumpang/estimasi`, `/penumpang/pesan` | harga & buat pesanan |
 | GET | `/penumpang/pesanan-aktif` | pantau pesanan (polling) |
@@ -134,6 +136,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 - Perubahan status memakai *conditional update* sehingga tidak bisa lompat status
 - Rating hanya untuk perjalanan **milik sendiri** yang **sudah selesai**, dan hanya **sekali** (`UPDATE … WHERE rating IS NULL`)
 - Proteksi CSRF (web), token API di-*hash*, password di-*hash*, *rate limit* login & API
+- Lupa password: jawaban sama untuk email terdaftar atau tidak, dan alamat tautan diambil dari `APP_URL`, bukan dari header permintaan
 
 ---
 
@@ -201,6 +204,10 @@ Saldo masuk saat halaman pembayaran ditutup atau saat tombol **Cek status** dite
 Kalau server sudah punya alamat publik, isi **Payment Notification URL** di dasbor Midtrans dengan `https://alamat-kamu/midtrans/notifikasi` supaya saldo masuk otomatis. Notifikasinya diverifikasi dengan *signature key*.
 
 > ⚠️ Jangan pernah commit `.env`: **Server Key** bersifat rahasia.
+
+### ✉️ Mengirim email (lupa password)
+Bawaannya `MAIL_MAILER=log`: email **tidak dikirim**, hanya ditulis ke `storage/logs/laravel.log`, jadi tautannya bisa disalin dari sana saat tes di laptop.
+Untuk mengirim sungguhan, isi `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, dan `MAIL_FROM_ADDRESS` di `.env`, pastikan `APP_URL` alamat yang bisa dibuka pengguna, lalu jalankan `php artisan config:clear`.
 
 ### Pakai MySQL
 Ubah `.env`:
@@ -447,6 +454,7 @@ tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa, Simulation
 - [x] Rating & ulasan driver
 - [x] Profil driver & penumpang
 - [x] Waktu tiba langsung (ETA)
+- [x] Lupa password lewat email (web & API)
 - [x] PWA (web bisa di-*install* di HP)
 - [x] Aplikasi Android (Flutter) + API token
 - [x] Aturan pembatalan (alasan, biaya, driver tiba & penumpang tidak datang)

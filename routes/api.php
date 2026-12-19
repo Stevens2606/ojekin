@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\PassengerController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RouteController;
 use App\Http\Controllers\WalletController;
@@ -26,6 +27,10 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->name('api.')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
     Route::post('/daftar', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register');
+    Route::post('/lupa-password', [PasswordResetController::class, 'send'])
+        ->middleware('throttle:5,1,lupa-password')->name('password.email');
+    Route::post('/ganti-password', [PasswordResetController::class, 'reset'])
+        ->middleware('throttle:10,1,ganti-password')->name('password.update');
 
     Route::middleware(['auth:api', 'active', 'throttle:120,1'])->group(function () {
         Route::get('/me', [AuthController::class, 'me'])->name('me');

@@ -8,6 +8,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\PassengerController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RouteController;
 use App\Http\Controllers\WalletController;
@@ -29,7 +30,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     Route::get('/daftar', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/daftar', [AuthController::class, 'register']);
+    Route::get('/lupa-password', [PasswordResetController::class, 'showForgot'])->name('password.request');
+    Route::post('/lupa-password', [PasswordResetController::class, 'send'])
+        ->middleware('throttle:5,1,lupa-password')->name('password.email');
 });
+
+// Tautan dari email: harus tetap terbuka walau browser itu masih masuk.
+Route::get('/ganti-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+Route::post('/ganti-password', [PasswordResetController::class, 'reset'])
+    ->middleware('throttle:10,1,ganti-password')->name('password.update');
 
 // ---------- Sudah login ----------
 Route::middleware(['auth', 'active'])->group(function () {

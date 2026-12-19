@@ -92,10 +92,13 @@
                     <small class="caps-hint" id="caps-hint" hidden>Caps Lock sedang aktif</small>
                 </div>
 
-                <label class="remember">
-                    <input type="checkbox" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}>
-                    <span>Ingat saya di perangkat ini</span>
-                </label>
+                <div class="login-row">
+                    <label class="remember">
+                        <input type="checkbox" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}>
+                        <span>Ingat saya di perangkat ini</span>
+                    </label>
+                    <a href="{{ route('password.request') }}">Lupa password?</a>
+                </div>
 
                 <button type="submit" class="btn btn-primary btn-block btn-lg" id="login-btn">
                     <span class="btn-label">Masuk</span>
