@@ -130,7 +130,7 @@ class AdminTest extends TestCase
     public function test_cari_dan_filter_pengguna_serta_pesanan(): void
     {
         $admin = $this->admin();
-        $this->driver(['name' => 'Rudi Pending', 'status' => 'pending']);
+        $this->driver(['name' => 'Rudi Pending', 'email' => 'rudi@tes.id', 'status' => 'pending']);
         $this->driver(['name' => 'Sari Aktif']);
         $ride = $this->ride(['status' => Ride::COMPLETED, 'price' => 12500]);
         $this->ride(['status' => Ride::CANCELLED]);
