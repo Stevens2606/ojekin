@@ -86,5 +86,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/wallet.js') }}?v=1"></script>
+<script src="{{ \App\Support\Asset::url('js/wallet.js') }}"></script>
 @endpush

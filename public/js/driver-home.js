@@ -1,6 +1,6 @@
 /* Beranda driver: online/offline, kirim GPS selama online, pesanan masuk + terima. */
 (function () {
-    const { api, toast, escapeHtml, rupiah } = window.Ojekin;
+    const { api, toast, escapeHtml, rupiah, syncList, noOverlap } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER_HOME;
     const $ = (id) => document.getElementById(id);
     let online = cfg.online;
@@ -52,26 +52,38 @@
         gpsWatch = null;
     }
 
+    function createIncoming(r) {
+        const li = document.createElement('li');
+        li.className = 'incoming';
+        li.innerHTML = `
+            <div class="incoming-top">
+                <b>${escapeHtml(r.passenger ? r.passenger.name : 'Penumpang')}</b>
+                <span class="incoming-price">${escapeHtml(r.price_label || rupiah(r.price))}</span>
+            </div>
+            <div class="route-lines">
+                <div><span class="dot pickup"></span> ${escapeHtml(r.pickup.address || 'Titik jemput')}</div>
+                <div><span class="dot dest"></span> ${escapeHtml(r.dest.address || 'Tujuan')}</div>
+            </div>
+            <div class="incoming-foot">
+                <small class="muted" data-distance></small>
+                <button type="button" class="btn btn-primary btn-sm" data-accept="${r.id}">Terima</button>
+            </div>`;
+        return li;
+    }
+
     function render(list) {
         const ul = $('incoming-list');
         if (!ul) return;
         $('incoming-empty').hidden = list.length > 0;
         $('incoming-empty').textContent = 'Menunggu pesanan dalam radius 10 km…';
-        ul.innerHTML = list.map(r => `
-            <li class="incoming">
-                <div class="incoming-top">
-                    <b>${escapeHtml(r.passenger ? r.passenger.name : 'Penumpang')}</b>
-                    <span class="incoming-price">${escapeHtml(r.price_label || rupiah(r.price))}</span>
-                </div>
-                <div class="route-lines">
-                    <div><span class="dot pickup"></span> ${escapeHtml(r.pickup.address || 'Titik jemput')}</div>
-                    <div><span class="dot dest"></span> ${escapeHtml(r.dest.address || 'Tujuan')}</div>
-                </div>
-                <div class="incoming-foot">
-                    <small class="muted">${r.distance_to_pickup_km !== null ? `📍 ${String(r.distance_to_pickup_km).replace('.', ',')} km darimu · ` : ''}${String(r.distance_km).replace('.', ',')} km perjalanan</small>
-                    <button type="button" class="btn btn-primary btn-sm" data-accept="${r.id}">Terima</button>
-                </div>
-            </li>`).join('');
+        const km = (n) => `${String(n).replace('.', ',')} km`;
+        syncList(ul, list, {
+            create: createIncoming,
+            update: (li, r) => {
+                li.querySelector('[data-distance]').textContent =
+                    (r.distance_to_pickup_km !== null ? `📍 ${km(r.distance_to_pickup_km)} darimu · ` : '') + `${km(r.distance_km)} perjalanan`;
+            },
+        });
     }
 
     document.addEventListener('click', async (e) => {
@@ -86,19 +98,22 @@
             window.location.href = cfg.urls.map;
         } catch (err) {
             toast(err.message, true);
+            btn.disabled = false;
+            btn.textContent = 'Terima';
             busy = false;
             poll();
         }
     });
 
-    async function poll() {
+    const poll = noOverlap(async () => {
         if (!online || cfg.hasActive || document.hidden) return;
         try {
             const res = await api(cfg.urls.feed);
+            if (!online || busy) return; // sudah offline / sedang menerima pesanan
             if (res.active) { window.location.href = cfg.urls.map; return; }
             render(res.nearby || []);
         } catch (e) { /* coba lagi */ }
-    }
+    });
 
     setOnlineUi();
     if (online) { startGps(); poll(); }

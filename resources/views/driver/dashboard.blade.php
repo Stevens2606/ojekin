@@ -93,5 +93,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/driver.js') }}?v=13"></script>
+<script src="{{ \App\Support\Asset::url('js/driver.js') }}"></script>
 @endpush

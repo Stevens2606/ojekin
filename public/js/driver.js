@@ -1,6 +1,6 @@
 /* Halaman driver: online/offline, kirim GPS, lihat & terima pesanan, ubah status. */
 (function () {
-    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat } = window.Ojekin;
+    const { api, toast, escapeHtml, createMap, icons, fitOptions, createRouteLine, bindZoomBar, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat, syncList, noOverlap } = window.Ojekin;
     const cfg = window.OJEKIN_DRIVER;
     const POLL_MS = 3000;       // ambil daftar pesanan
     const LOCATION_MS = 5000;   // kirim lokasi GPS
@@ -27,7 +27,7 @@
         me: null,                     // marker posisi driver
         active: null,                 // pesanan yang sedang dikerjakan
         activeLayers: [],
-        nearbyLayers: [],
+        actions: 0,                   // naik tiap aksi driver berhasil; jawaban polling yang lebih tua diabaikan
     };
 
     // ---------- Marker posisi saya ----------
@@ -61,8 +61,10 @@
     $('online-switch').addEventListener('change', async (e) => {
         const wanted = e.target.checked;
         e.target.disabled = true;
+        $('online-text').textContent = 'Mengubah status…';
         try {
             const res = await api(cfg.urls.status, 'POST', { online: wanted });
+            state.actions++;
             state.online = res.is_online;
             toast(state.online ? 'Kamu online. Semangat narik!' : 'Kamu offline.');
             if (state.online) { startGps(); sendLocation(true); }
@@ -107,7 +109,7 @@
             state.lastSent = { ...state.pos };
         } catch (e) { /* coba lagi nanti */ }
     }
-    setInterval(sendLocation, LOCATION_MS);
+    setInterval(noOverlap(() => sendLocation()), LOCATION_MS);
 
     // ---------- Mode simulasi ----------
     $('sim-switch').addEventListener('change', (e) => {
@@ -132,42 +134,50 @@
         list.length = 0;
     }
 
+    const nearbyMarkers = new Map();    // id pesanan -> marker titik jemput
+
+    function removeNearbyMarker(id) {
+        const marker = nearbyMarkers.get(String(id));
+        if (marker) map.removeLayer(marker);
+        nearbyMarkers.delete(String(id));
+    }
+
+    function createOrderItem(r) {
+        const li = document.createElement('li');
+        li.className = 'order-item';
+        li.innerHTML = `
+            <div class="order-meta">
+                <span data-distance></span>
+                <b>${escapeHtml(r.price_label)}</b>
+            </div>
+            <div class="route-lines">
+                <div><span class="dot pickup"></span><span>${escapeHtml(r.pickup.address || 'Titik jemput')}</span></div>
+                <div><span class="dot dest"></span><span>${escapeHtml(r.dest.address || 'Tujuan')}</span></div>
+            </div>
+            <div class="order-meta"><span class="muted">${escapeHtml(r.passenger ? r.passenger.name : '')} · ${r.distance_km.toLocaleString('id-ID')} km</span>${payTag(r)}</div>
+            <button type="button" class="btn btn-primary btn-block btn-sm">Terima pesanan</button>`;
+        li.querySelector('button').addEventListener('click', (e) => acceptRide(r.id, e.currentTarget));
+        li.addEventListener('mouseenter', () => map.panTo([r.pickup.lat, r.pickup.lng]));
+        nearbyMarkers.set(String(r.id),
+            L.marker([r.pickup.lat, r.pickup.lng], { icon: icons.pickup() })
+                .bindTooltip(`${escapeHtml(r.price_label)} · ${escapeHtml(r.pickup.address || '')}`).addTo(map));
+        return li;
+    }
+
     function renderNearby(rides) {
-        clearLayers(state.nearbyLayers);
-        const list = $('order-list');
-        list.innerHTML = '';
-
-        if (!state.online) {
-            $('order-empty').textContent = 'Nyalakan status online untuk menerima pesanan.';
-            $('order-empty').hidden = false;
-            return;
-        }
-        $('order-empty').hidden = rides.length > 0;
-        $('order-empty').textContent = 'Belum ada pesanan di sekitarmu (radius 10 km). Menunggu…';
-
-        rides.forEach(r => {
-            const li = document.createElement('li');
-            li.className = 'order-item';
-            li.innerHTML = `
-                <div class="order-meta">
-                    <span>${r.distance_to_pickup_km !== null ? '📍 ' + r.distance_to_pickup_km.toLocaleString('id-ID') + ' km darimu' : ''}</span>
-                    <b>${r.price_label}</b>
-                </div>
-                <div class="route-lines">
-                    <div><span class="dot pickup"></span><span>${escapeHtml(r.pickup.address || 'Titik jemput')}</span></div>
-                    <div><span class="dot dest"></span><span>${escapeHtml(r.dest.address || 'Tujuan')}</span></div>
-                </div>
-                <div class="order-meta"><span class="muted">${escapeHtml(r.passenger ? r.passenger.name : '')} · ${r.distance_km.toLocaleString('id-ID')} km</span>${payTag(r)}</div>
-                <button type="button" class="btn btn-primary btn-block btn-sm">Terima pesanan</button>`;
-            li.querySelector('button').addEventListener('click', (e) => acceptRide(r.id, e.target));
-            li.addEventListener('mouseenter', () => map.panTo([r.pickup.lat, r.pickup.lng]));
-            list.appendChild(li);
-
-            state.nearbyLayers.push(
-                L.marker([r.pickup.lat, r.pickup.lng], { icon: icons.pickup() })
-                    .bindTooltip(`${escapeHtml(r.price_label)} · ${escapeHtml(r.pickup.address || '')}`).addTo(map)
-            );
+        const list = state.online ? rides : [];
+        syncList($('order-list'), list, {
+            create: createOrderItem,
+            update: (li, r) => {
+                li.querySelector('[data-distance]').textContent = r.distance_to_pickup_km !== null
+                    ? `📍 ${r.distance_to_pickup_km.toLocaleString('id-ID')} km darimu` : '';
+            },
+            remove: (li) => removeNearbyMarker(li.dataset.key),
         });
+        $('order-empty').hidden = list.length > 0;
+        $('order-empty').textContent = state.online
+            ? 'Belum ada pesanan di sekitarmu (radius 10 km). Menunggu…'
+            : 'Nyalakan status online untuk menerima pesanan.';
     }
 
     async function acceptRide(id, btn) {
@@ -176,10 +186,13 @@
         try {
             await sendLocation(true);
             const res = await api(cfg.urls.accept.replace('__ID__', id), 'POST');
+            state.actions++;
             toast('Pesanan diterima! Segera jemput penumpang.');
             showActive(res.active, true);
         } catch (e) {
             toast(e.message, true);
+            btn.disabled = false;
+            btn.textContent = 'Terima pesanan';
             poll();
         }
     }
@@ -214,6 +227,7 @@
                 try {
                     await sendLocation(true);
                     const res = await api(cfg.urls.arrive.replace('__ID__', r.id), 'POST');
+                    state.actions++;
                     toast('Penumpang diberi tahu kamu sudah tiba 📍');
                     showActive(res.active);
                 } catch (err) {
@@ -242,6 +256,7 @@
             e.target.disabled = true;
             try {
                 const res = await api(cfg.urls.noShow.replace('__ID__', r.id), 'POST');
+                state.actions++;
                 toast(res.message || 'Pesanan dibatalkan.');
                 state.active = null;
                 showActive(null);
@@ -318,7 +333,7 @@
 
         $('panel-nearby').hidden = true;
         $('panel-active').hidden = false;
-        clearLayers(state.nearbyLayers);
+        renderNearby([]);
 
         if (!prev || prev.id !== ride.id) {
             clearLayers(state.activeLayers);
@@ -385,6 +400,7 @@
             try {
                 await sendLocation(true);
                 const res = await api(next.url.replace('__ID__', r.id), 'POST');
+                state.actions++;
                 if (res.active.status === 'completed') {
                     toast(res.active.payment_method === 'wallet'
                         ? `Perjalanan selesai. ${res.active.driver_earning_label} masuk ke saldo OjekinPay-mu 🎉`
@@ -405,10 +421,12 @@
     }
 
     // ---------- Polling tiap 3 detik ----------
-    async function poll() {
+    const poll = noOverlap(async () => {
         if (document.hidden) return;
         try {
+            const actions = state.actions;
             const res = await api(cfg.urls.feed);
+            if (actions !== state.actions) return; // data dari sebelum aksi terakhir
             if (res.active) {
                 const changed = !state.active || state.active.id !== res.active.id || state.active.status !== res.active.status;
                 if (changed) showActive(res.active);
@@ -418,7 +436,7 @@
                 renderNearby(res.nearby);
             }
         } catch (e) { /* coba lagi nanti */ }
-    }
+    });
     setInterval(poll, POLL_MS);
 
     // ---------- Alat simulasi: pindah ke dekat pesanan & jalan otomatis ----------

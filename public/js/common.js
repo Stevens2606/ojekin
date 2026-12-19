@@ -37,6 +37,34 @@ window.Ojekin = (function () {
         toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
     }
 
+    /**
+     * Samakan isi daftar <ul> dengan data terbaru TANPA membuat ulang elemen yang masih sama.
+     * Kalau tombol dibuat ulang di antara tekan & lepas mouse, browser membuang kliknya.
+     *
+     * create(item) -> elemen baru, update(el, item) -> segarkan isinya, remove(el) opsional.
+     */
+    function syncList(ul, items, { create, update, remove }) {
+        const old = new Map([...ul.children].map(el => [el.dataset.key, el]));
+        items.forEach((item, i) => {
+            const key = String(item.id);
+            let el = old.get(key);
+            old.delete(key);
+            if (!el) {
+                el = create(item);
+                el.dataset.key = key;
+            }
+            update(el, item);
+            if (ul.children[i] !== el) ul.insertBefore(el, ul.children[i] || null);
+        });
+        old.forEach(el => { if (remove) remove(el); el.remove(); });
+    }
+
+    /** Jalankan fn secara berkala, tapi jangan mulai lagi selama yang sebelumnya belum selesai. */
+    function noOverlap(fn) {
+        let running = null;
+        return (...args) => running || (running = Promise.resolve(fn(...args)).finally(() => { running = null; }));
+    }
+
     function rupiah(n) {
         return 'Rp ' + Number(n).toLocaleString('id-ID');
     }
@@ -628,5 +656,6 @@ window.Ojekin = (function () {
         return { watch, stop, open, close, applyBadge };
     }
 
-    return { api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat };
+    return {
+        syncList, noOverlap, api, toast, rupiah, escapeHtml, createMap, icons, reverseGeocode, moveMarker, fitOptions, createRouteLine, bindZoomBar, showProfile, createLiveLeg, etaText, etaHtml, distKm, fetchRoute, createChat };
 })();

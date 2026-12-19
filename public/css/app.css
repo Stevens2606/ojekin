@@ -75,6 +75,7 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
     background: var(--ink); color: var(--white);
     padding: 10px 16px; border-radius: 10px; box-shadow: var(--shadow);
     font-size: .95rem;
+    pointer-events: none; /* jangan menghalangi tombol di bawahnya */
 }
 .toast.error { background: var(--red); color: var(--white); margin: 0; font-size: .95rem; }
 
@@ -768,6 +769,7 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 .ios-share { display: inline-block; transform: rotate(-90deg); font-weight: 700; }
 /* Di halaman peta, banner diletakkan di atas supaya tidak menutupi panel pesanan */
 .map-layout ~ .install-banner, body:has(.map-layout) .install-banner { bottom: auto; top: calc(var(--topbar-h) + 10px + env(safe-area-inset-top)); }
+@media (max-width: 819px) { body:has(.install-banner:not([hidden])) .map-fab { top: 96px; } }
 @media (max-width: 899px) { .login-hero { padding-top: calc(20px + env(safe-area-inset-top)); } }
 
 /* ---------- Alat simulasi driver (v13) ---------- */

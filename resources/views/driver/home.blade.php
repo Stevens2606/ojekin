@@ -110,5 +110,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/driver-home.js') }}?v=1"></script>
+<script src="{{ \App\Support\Asset::url('js/driver-home.js') }}"></script>
 @endpush

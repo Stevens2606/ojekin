@@ -95,5 +95,5 @@
         },
     };
 </script>
-<script src="{{ asset('js/passenger.js') }}?v=14"></script>
+<script src="{{ \App\Support\Asset::url('js/passenger.js') }}"></script>
 @endpush

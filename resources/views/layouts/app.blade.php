@@ -23,7 +23,7 @@
     <title>@yield('title', 'Ojekin') · Ojekin</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=21">
+    <link rel="stylesheet" href="{{ \App\Support\Asset::url('css/app.css') }}">
 </head>
 <body class="@yield('body_class')">
     <header class="topbar">
@@ -100,7 +100,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="{{ asset('js/common.js') }}?v=13"></script>
+    <script src="{{ \App\Support\Asset::url('js/common.js') }}"></script>
     {{-- Banner "Pasang Ojekin" (muncul otomatis bila browser mendukung) --}}
     <div class="install-banner" id="install-banner" role="dialog" aria-label="Pasang aplikasi Ojekin" hidden>
         <img src="{{ asset('icons/icon-192.png') }}" alt="" width="40" height="40">
@@ -108,7 +108,7 @@
         <button type="button" class="btn btn-primary install-btn" hidden>Pasang</button>
         <button type="button" class="install-close" aria-label="Tutup">✕</button>
     </div>
-    <script src="{{ asset('js/pwa.js') }}?v=1"></script>
+    <script src="{{ \App\Support\Asset::url('js/pwa.js') }}"></script>
     @stack('scripts')
 </body>
 </html>
