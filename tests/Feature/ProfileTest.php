@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApiToken;
 use App\Models\Ride;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -106,5 +107,26 @@ class ProfileTest extends TestCase
             ->assertSee('Total pendapatan bersih')->assertSee('Rp 21.500')->assertDontSee('Rp 22.500');
         $this->actingAs($d)->get('/riwayat')->assertOk()->assertSee('Rp 21.500');
         $this->actingAs($p)->get('/profil')->assertOk()->assertSee('Rp 22.500');
+    }
+
+    public function test_ganti_password_di_web_mengeluarkan_aplikasi_di_hp(): void
+    {
+        $p = $this->passenger();
+        $other = $this->driver();
+        $phone = ApiToken::issue($p, 'HP');
+        ApiToken::issue($other, 'HP lain');
+
+        // Password lama salah: HP tetap login
+        $this->actingAs($p)->put('/profil/password', ['current_password' => 'salah', 'password' => 'barubaru1', 'password_confirmation' => 'barubaru1']);
+        $this->assertSame(1, $p->apiTokens()->count());
+
+        $this->actingAs($p)->put('/profil/password', ['current_password' => 'password', 'password' => 'barubaru1', 'password_confirmation' => 'barubaru1'])
+            ->assertSessionHas('success');
+        $this->assertAuthenticatedAs($p);
+        $this->assertSame(0, $p->apiTokens()->count());
+        $this->assertSame(1, $other->apiTokens()->count());
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/me', ['Authorization' => "Bearer {$phone}"])->assertUnauthorized();
     }
 }

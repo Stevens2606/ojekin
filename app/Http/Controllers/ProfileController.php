@@ -55,9 +55,11 @@ class ProfileController extends Controller
             'current_password.current_password' => 'Password lama salah.',
         ], ['current_password' => 'password lama', 'password' => 'password baru']);
 
-        $request->user()->update(['password' => $request->input('password')]);
+        $user = $request->user();
+        $user->update(['password' => $request->input('password')]);
+        $user->apiTokens()->delete(); // aplikasi di HP harus masuk lagi dengan password baru
 
-        return redirect()->route('profile')->with('success', 'Password berhasil diganti.');
+        return redirect()->route('profile')->with('success', 'Password berhasil diganti. Aplikasi di HP perlu masuk lagi.');
     }
 
     /**
