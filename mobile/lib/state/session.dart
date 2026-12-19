@@ -92,6 +92,12 @@ class Session extends ChangeNotifier {
     await _saveLogin(res);
   }
 
+  /// Minta tautan ganti password ke email; mengembalikan pesan dari server.
+  Future<String> requestPasswordReset(String email) async {
+    final res = await api.post('/lupa-password', {'email': email.trim()});
+    return res['message']?.toString() ?? 'Permintaan terkirim. Cek emailmu.';
+  }
+
   Future<void> refreshMe() async {
     final res = await api.get('/me');
     user = AppUser.fromJson(Map<String, dynamic>.from(res['user']));

@@ -6,6 +6,7 @@ pesan di aplikasi, terima di web (atau sebaliknya) juga bisa.
 
 ## Fitur
 - Login / daftar (penumpang atau driver), token tersimpan di HP
+- Lupa password: minta tautan lewat email, password baru dibuat di halaman web
 - **Penumpang:** peta OSM, titik jemput dari GPS / ketuk peta / cari alamat, tukar titik,
   estimasi harga & waktu lewat jalan, pesan, pantau driver + **waktu tiba langsung**, batal, rating & ulasan
 - **Driver:** online/offline, kirim GPS otomatis (atau **mode simulasi**: ketuk peta), pesanan terdekat,
@@ -22,7 +23,7 @@ lib/
   models/models.dart         User, Ride, Quote, Profile, ...
   state/session.dart         status login (Provider)
   services/                  GPS, cari alamat (Nominatim), rute + ETA
-  screens/auth/              login, daftar, pengaturan server
+  screens/auth/              login, daftar, lupa password, pengaturan server
   screens/passenger/         beranda penumpang, form rating
   screens/driver/            beranda driver
   screens/account/           riwayat, profil saya

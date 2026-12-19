@@ -5,6 +5,7 @@ import '../../api/api_client.dart';
 import '../../state/session.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import 'server_dialog.dart';
 
@@ -134,7 +135,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: _email.text.trim()))),
+                  child: const Text('Lupa password?'),
+                ),
+              ),
+              const SizedBox(height: 8),
               FilledButton(
                 onPressed: _busy ? null : _submit,
                 child: _busy
@@ -181,7 +190,7 @@ class _DemoChip extends StatelessWidget {
           child: Row(children: [
             CircleAvatar(radius: 17, backgroundColor: OjColors.greenSoft, child: Text(emoji)),
             const SizedBox(width: 8),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Flexible(child: Text(title, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
           ]),
         ),
       );

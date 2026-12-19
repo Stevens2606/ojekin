@@ -60,7 +60,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 
 ### 👤 Profil
 - Halaman **Profil saya**: statistik, ulasan (driver), ubah nama / no. HP / plat, dan ganti password
-- **Lupa password**: tautan sekali pakai dikirim ke email, berlaku 60 menit; setelah diganti, semua perangkat harus masuk lagi
+- **Lupa password**: tautan sekali pakai dikirim ke email, berlaku 60 menit; setelah diganti, semua perangkat harus masuk lagi (web & aplikasi Android)
 - Ketuk kartu driver / penumpang saat perjalanan untuk melihat **profilnya** (rating, jumlah perjalanan, ulasan terbaru, jumlah pembatalan)
 - Profil hanya bisa dilihat oleh orang yang **pernah satu perjalanan**; email & lokasi tidak ditampilkan
 
@@ -454,7 +454,7 @@ tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa, Simulation
 - [x] Rating & ulasan driver
 - [x] Profil driver & penumpang
 - [x] Waktu tiba langsung (ETA)
-- [x] Lupa password lewat email (web & API)
+- [x] Lupa password lewat email (web, API & aplikasi Android)
 - [x] PWA (web bisa di-*install* di HP)
 - [x] Aplikasi Android (Flutter) + API token
 - [x] Aturan pembatalan (alasan, biaya, driver tiba & penumpang tidak datang)

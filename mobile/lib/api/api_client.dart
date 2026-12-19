@@ -100,6 +100,10 @@ class ApiClient {
       throw ApiException('Sesi berakhir, silakan masuk lagi.', status: 401);
     }
 
+    if (res.statusCode == 429) {
+      throw ApiException('Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.', status: 429);
+    }
+
     final errors = <String, String>{};
     final raw = data['errors'];
     if (raw is Map) {
