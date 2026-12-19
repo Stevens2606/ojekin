@@ -105,7 +105,9 @@ class ApiTest extends TestCase
             ->assertJsonPath('ride.driver.lat', -6.18);
 
         $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/driver/lokasi', ['lat' => -6.1754, 'lng' => 106.8272], $d)->assertOk();
         $this->postJson("/api/v1/driver/pesanan/{$rideId}/jemput", [], $d)->assertOk();
+        $this->postJson('/api/v1/driver/lokasi', ['lat' => -6.2088, 'lng' => 106.8456], $d)->assertOk();
         $this->postJson("/api/v1/driver/pesanan/{$rideId}/selesai", [], $d)->assertOk();
 
         $this->app['auth']->forgetGuards();

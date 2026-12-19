@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
@@ -7,12 +8,21 @@ import '../models/models.dart';
 
 /// Status login + alamat server, disimpan di HP.
 class Session extends ChangeNotifier {
+  Session({http.Client? httpClient}) : _httpClient = httpClient;
+
   static const _kToken = 'token';
   static const _kServer = 'server';
 
+  final http.Client? _httpClient;
   late final ApiClient api;
   AppUser? user;
   bool ready = false;
+
+  /// Pesan error kalau token tersimpan tapi server belum bisa dihubungi.
+  String? connectionError;
+
+  /// Pemberitahuan untuk layar login, mis. sesi berakhir.
+  String? loginNotice;
 
   bool get loggedIn => user != null && api.token != null;
 
@@ -22,17 +32,37 @@ class Session extends ChangeNotifier {
       baseUrl: prefs.getString(_kServer) ?? AppConfig.defaultServer,
       token: prefs.getString(_kToken),
       onUnauthorized: _forceLogout,
+      httpClient: _httpClient,
     );
-    if (api.token != null) {
-      try {
-        final res = await api.get('/me');
-        user = AppUser.fromJson(Map<String, dynamic>.from(res['user']));
-      } on ApiException catch (e) {
-        // Token ditolak -> keluar. Kalau hanya gagal koneksi, tetap simpan token & coba lagi nanti.
-        if (e.unauthorized) await _clearToken();
-      }
-    }
+    await _restore();
     ready = true;
+    notifyListeners();
+  }
+
+  /// Masuk lagi dengan token yang tersimpan. Token hanya dihapus kalau server menolaknya;
+  /// kalau server tidak terjangkau, token tetap disimpan dan bisa dicoba lagi.
+  Future<void> _restore() async {
+    connectionError = null;
+    if (api.token == null) return;
+    try {
+      final raw = (await api.get('/me'))['user'];
+      if (raw is! Map) throw ApiException('Alamat ini bukan server Ojekin. Cek alamat server.');
+      user = AppUser.fromJson(Map<String, dynamic>.from(raw));
+    } on ApiException catch (e) {
+      if (e.unauthorized) {
+        await _clearToken();
+      } else {
+        connectionError = e.message;
+      }
+    } catch (e) {
+      debugPrint('Jawaban /me tidak terbaca: $e');
+      connectionError = 'Jawaban server tidak dikenali. Cek alamat server atau perbarui aplikasi.';
+    }
+  }
+
+  /// Coba sambungkan lagi dari layar "tidak terhubung".
+  Future<void> retry() async {
+    await _restore();
     notifyListeners();
   }
 
@@ -81,11 +111,13 @@ class Session extends ChangeNotifier {
     }
     await _clearToken();
     user = null;
+    connectionError = null;
     notifyListeners();
   }
 
   Future<void> _saveLogin(Map<String, dynamic> res) async {
     api.token = res['token'] as String;
+    loginNotice = null;
     user = AppUser.fromJson(Map<String, dynamic>.from(res['user']));
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kToken, api.token!);
@@ -102,6 +134,7 @@ class Session extends ChangeNotifier {
     if (user == null) return;
     _clearToken();
     user = null;
+    loginNotice = 'Sesi berakhir, silakan masuk lagi.';
     notifyListeners();
   }
 }

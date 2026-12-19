@@ -24,8 +24,9 @@ class ApiException implements Exception {
 
 /// Klien HTTP untuk API Laravel Ojekin (/api/v1).
 class ApiClient {
-  ApiClient({required String baseUrl, this.token, this.onUnauthorized})
-      : baseUrl = _normalize(baseUrl);
+  ApiClient({required String baseUrl, this.token, this.onUnauthorized, http.Client? httpClient})
+      : baseUrl = _normalize(baseUrl),
+        _http = httpClient ?? http.Client();
 
   String baseUrl;
   String? token;
@@ -33,7 +34,7 @@ class ApiClient {
   /// Dipanggil saat token ditolak server (mis. sudah logout di perangkat lain).
   void Function()? onUnauthorized;
 
-  final http.Client _http = http.Client();
+  final http.Client _http;
 
   static String _normalize(String url) {
     var u = url.trim();

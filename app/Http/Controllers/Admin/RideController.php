@@ -4,8 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ride;
-use App\Services\Payment\RidePayment;
-use Illuminate\Support\Facades\DB;
+use App\Services\AdminRideCancellation;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -61,23 +60,7 @@ class RideController extends Controller
             'reason' => ['required', 'string', 'max:255'],
         ], ['reason.required' => 'Tulis alasan pembatalan.']);
 
-        $updated = DB::transaction(function () use ($ride, $data) {
-            $n = Ride::whereKey($ride->id)
-                ->whereIn('status', [Ride::SEARCHING, Ride::ACCEPTED, Ride::PICKED_UP])
-                ->update([
-                    'status' => Ride::CANCELLED,
-                    'cancelled_by' => 'admin',
-                    'cancel_reason' => trim($data['reason']),
-                    'cancelled_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            if ($n) {
-                // Dibatalkan admin: tanpa biaya, saldo OjekinPay dikembalikan.
-                RidePayment::settleCancelled(Ride::find($ride->id), 0);
-            }
-
-            return $n;
-        });
+        $updated = AdminRideCancellation::cancel($ride, trim($data['reason']));
 
         return back()->with($updated ? 'success' : 'error', $updated
             ? "Pesanan #{$ride->id} dibatalkan."

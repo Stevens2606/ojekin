@@ -174,6 +174,7 @@
         btn.disabled = true;
         btn.textContent = 'Menerima…';
         try {
+            await sendLocation(true);
             const res = await api(cfg.urls.accept.replace('__ID__', id), 'POST');
             toast('Pesanan diterima! Segera jemput penumpang.');
             showActive(res.active, true);
@@ -211,6 +212,7 @@
             arriveBtn.addEventListener('click', async () => {
                 arriveBtn.disabled = true;
                 try {
+                    await sendLocation(true);
                     const res = await api(cfg.urls.arrive.replace('__ID__', r.id), 'POST');
                     toast('Penumpang diberi tahu kamu sudah tiba 📍');
                     showActive(res.active);
@@ -381,6 +383,7 @@
         $('btn-next').addEventListener('click', async (e) => {
             e.target.disabled = true;
             try {
+                await sendLocation(true);
                 const res = await api(next.url.replace('__ID__', r.id), 'POST');
                 if (res.active.status === 'completed') {
                     toast(res.active.payment_method === 'wallet'

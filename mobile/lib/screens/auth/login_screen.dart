@@ -20,7 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _hide = true;
   bool _busy = false;
-  String? _error;
+  late String? _error = context.read<Session>().loginNotice;
 
   @override
   void dispose() {

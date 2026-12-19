@@ -95,6 +95,7 @@ class OjekinTest extends TestCase
         // Setelah dijemput, penumpang tidak bisa membatalkan
         $this->actingAs($passenger)->postJson("/penumpang/pesanan/{$ride->id}/batal", ['reason' => 'change_plan'])->assertStatus(409);
 
+        $driver->update(['lat' => -6.2088, 'lng' => 106.8456]); // sampai di tujuan
         $this->actingAs($driver)->postJson("/driver/pesanan/{$ride->id}/selesai")
             ->assertOk()->assertJsonPath('active.status', 'completed');
 

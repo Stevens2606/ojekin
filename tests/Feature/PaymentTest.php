@@ -46,7 +46,9 @@ class PaymentTest extends TestCase
     {
         $this->actingAs($this->driver)->postJson("/driver/pesanan/{$id}/terima")->assertOk();
         $this->actingAs($this->driver)->postJson("/driver/pesanan/{$id}/jemput")->assertOk();
+        $this->driver->update(['lat' => $this->coords['dest_lat'], 'lng' => $this->coords['dest_lng']]);
         $this->actingAs($this->driver)->postJson("/driver/pesanan/{$id}/selesai")->assertOk();
+        $this->driver->update(['lat' => $this->coords['pickup_lat'], 'lng' => $this->coords['pickup_lng']]);
     }
 
     public function test_isi_saldo_demo(): void

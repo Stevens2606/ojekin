@@ -8,6 +8,7 @@ use App\Services\CancellationPolicy;
 use App\Services\FareCalculator;
 use App\Services\HomeSummary;
 use App\Services\Payment\RidePayment;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -15,6 +16,12 @@ class DriverController extends Controller
 {
     /** Radius pencarian pesanan untuk driver (km, garis lurus). */
     private const NEARBY_RADIUS_KM = 10;
+
+    /** Jarak maksimal ke titik jemput untuk "sudah sampai" & "sudah dijemput" (km). */
+    private const PICKUP_RADIUS_KM = 0.5;
+
+    /** Jarak maksimal ke tujuan untuk menyelesaikan; lebih longgar karena penumpang bisa turun sedikit sebelum titiknya (km). */
+    private const DEST_RADIUS_KM = 1;
 
     /** Beranda driver: status, pendapatan, pesanan masuk. */
     public function home(Request $request)
@@ -116,8 +123,17 @@ class DriverController extends Controller
         if ($this->activeRide($driver)) {
             return response()->json(['message' => 'Selesaikan pesanan yang berjalan dulu.'], 409);
         }
+        if ($ride->status === Ride::SEARCHING
+            && $tooFar = $this->tooFarFrom($driver, $ride->pickup_lat, $ride->pickup_lng, self::NEARBY_RADIUS_KM, 'titik jemput')) {
+            return $tooFar;
+        }
 
         $won = DB::transaction(function () use ($ride, $driver) {
+            // Cek ulang dengan baris terkunci: admin bisa saja memblokir driver di saat yang sama.
+            if (! User::whereKey($driver->id)->lockForUpdate()->first()?->isActive()) {
+                return false;
+            }
+
             return Ride::whereKey($ride->id)
                 ->where('status', Ride::SEARCHING)
                 ->whereNull('driver_id')
@@ -140,6 +156,11 @@ class DriverController extends Controller
     /** Penumpang sudah dijemput. */
     public function pickup(Request $request, Ride $ride)
     {
+        if ($this->ownsRideIn($request->user(), $ride, Ride::ACCEPTED)
+            && $tooFar = $this->tooFarFrom($request->user(), $ride->pickup_lat, $ride->pickup_lng, self::PICKUP_RADIUS_KM, 'titik jemput')) {
+            return $tooFar;
+        }
+
         return $this->advance($request, $ride, Ride::ACCEPTED, Ride::PICKED_UP, 'picked_up_at');
     }
 
@@ -148,12 +169,9 @@ class DriverController extends Controller
     {
         $driver = $request->user();
 
-        // Kalau posisi driver diketahui, harus benar-benar dekat titik jemput.
-        if ($driver->lat !== null && $ride->driver_id === $driver->id) {
-            $km = FareCalculator::haversine($driver->lat, $driver->lng, $ride->pickup_lat, $ride->pickup_lng);
-            if ($km > 0.5) {
-                return response()->json(['message' => 'Kamu masih '.number_format($km, 1, ',', '.').' km dari titik jemput.'], 422);
-            }
+        if ($this->ownsRideIn($driver, $ride, Ride::ACCEPTED)
+            && $tooFar = $this->tooFarFrom($driver, $ride->pickup_lat, $ride->pickup_lng, self::PICKUP_RADIUS_KM, 'titik jemput')) {
+            return $tooFar;
         }
 
         $updated = Ride::whereKey($ride->id)
@@ -227,6 +245,11 @@ class DriverController extends Controller
     /** Perjalanan selesai. */
     public function complete(Request $request, Ride $ride)
     {
+        if ($this->ownsRideIn($request->user(), $ride, Ride::PICKED_UP) && ! $this->tripTimeElapsed($ride)
+            && $tooFar = $this->tooFarFrom($request->user(), $ride->dest_lat, $ride->dest_lng, self::DEST_RADIUS_KM, 'tujuan')) {
+            return $tooFar;
+        }
+
         // Status selesai & pembayaran (komisi, saldo driver) dicatat bersamaan.
         return DB::transaction(function () use ($request, $ride) {
             $res = $this->advance($request, $ride, Ride::PICKED_UP, Ride::COMPLETED, 'completed_at');
@@ -238,6 +261,35 @@ class DriverController extends Controller
 
             return $res;
         });
+    }
+
+    /**
+     * Waktu tempuh wajar sudah lewat sejak penumpang dijemput. Setelah itu perjalanan boleh diselesaikan
+     * walau jauh dari titik tujuan (penumpang turun di tempat lain, GPS mati), supaya pesanan tidak macet.
+     */
+    private function tripTimeElapsed(Ride $ride): bool
+    {
+        return $ride->picked_up_at !== null
+            && now()->gte($ride->picked_up_at->copy()->addMinutes(FareCalculator::estimateMinutes($ride->distance_km)));
+    }
+
+    private function ownsRideIn(User $driver, Ride $ride, string $status): bool
+    {
+        return $ride->driver_id === $driver->id && $ride->status === $status;
+    }
+
+    /** Respons penolakan kalau posisi driver belum diketahui atau terlalu jauh; null kalau cukup dekat. */
+    private function tooFarFrom(User $driver, float $lat, float $lng, float $maxKm, string $place): ?JsonResponse
+    {
+        if ($driver->lat === null || $driver->lng === null) {
+            return response()->json(['message' => 'Posisimu belum diketahui. Nyalakan GPS dulu.'], 422);
+        }
+
+        $km = FareCalculator::haversine($driver->lat, $driver->lng, $lat, $lng);
+
+        return $km > $maxKm
+            ? response()->json(['message' => 'Kamu masih '.number_format($km, 1, ',', '.')." km dari {$place}."], 422)
+            : null;
     }
 
     /** Ubah status hanya dari status yang benar & hanya oleh driver pemilik pesanan. */
@@ -309,6 +361,7 @@ class DriverController extends Controller
         return $query->limit(50)->get()
             ->map(function (Ride $ride) use ($driver) {
                 $item = $ride->toClientArray();
+                unset($item['passenger']['phone']); // nomor HP baru dibuka setelah pesanan diterima
                 $item['distance_to_pickup_km'] = $driver->lat !== null
                     ? round(FareCalculator::haversine($driver->lat, $driver->lng, $ride->pickup_lat, $ride->pickup_lng), 2)
                     : null;

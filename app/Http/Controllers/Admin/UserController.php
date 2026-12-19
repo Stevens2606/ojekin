@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Ride;
 use App\Models\User;
+use App\Services\AdminRideCancellation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -83,10 +85,14 @@ class UserController extends Controller
             return back()->with('error', 'Akun ini tidak sedang menunggu verifikasi.');
         }
 
-        $user->setAccountStatus(
-            in_array($data['action'], ['approve', 'activate']) ? User::STATUS_ACTIVE : User::STATUS_SUSPENDED,
-            in_array($data['action'], ['reject', 'suspend']) ? trim($data['reason']) : null,
-        );
+        $cancelled = DB::transaction(function () use ($user, $data) {
+            $user->setAccountStatus(
+                in_array($data['action'], ['approve', 'activate']) ? User::STATUS_ACTIVE : User::STATUS_SUSPENDED,
+                in_array($data['action'], ['reject', 'suspend']) ? trim($data['reason']) : null,
+            );
+
+            return $user->isSuspended() ? AdminRideCancellation::cancelForSuspended($user) : 0;
+        });
 
         $message = match ($data['action']) {
             'approve' => "Driver {$user->name} disetujui dan sekarang bisa menerima pesanan.",
@@ -94,6 +100,10 @@ class UserController extends Controller
             'suspend' => "Akun {$user->name} diblokir.",
             'activate' => "Akun {$user->name} diaktifkan kembali.",
         };
+
+        if ($cancelled > 0) {
+            $message .= " {$cancelled} pesanan yang berjalan dibatalkan.";
+        }
 
         return back()->with('success', $message);
     }

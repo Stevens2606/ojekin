@@ -138,6 +138,7 @@ class CancellationTest extends TestCase
     public function test_tidak_bisa_batal_setelah_dijemput(): void
     {
         $ride = $this->acceptedRide();
+        $this->driver->update(['lat' => -6.1755, 'lng' => 106.8273]);
         $this->actingAs($this->driver)->postJson("/driver/pesanan/{$ride->id}/jemput")->assertOk();
         $this->cancel($ride)->assertStatus(409);
     }

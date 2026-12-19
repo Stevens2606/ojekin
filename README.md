@@ -11,7 +11,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-79%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-90%20lulus-0b8a4a)
 
 </div>
 
@@ -51,8 +51,8 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 - Tombol **online / offline**
 - Mengirim **lokasi GPS tiap 5 detik**
 - Daftar **pesanan terdekat** (radius 10 km, diurutkan dari yang paling dekat)
-- **Terima pesanan** — aman walau dua driver menekan bersamaan
-- Ubah status: **jemput → selesai**
+- **Terima pesanan** — aman walau dua driver menekan bersamaan; hanya untuk pesanan dalam radius 10 km
+- Ubah status: **jemput → selesai**, hanya kalau posisi driver memang dekat (≤ 500 m dari titik jemput, ≤ 1 km dari tujuan, atau setelah waktu tempuh wajar lewat supaya pesanan tidak macet)
 - **Mode simulasi**: klik peta untuk menggeser posisi (untuk tes di laptop tanpa GPS)
 - **Riwayat** + total perjalanan & total pendapatan
 - **Rating rata-rata** di dasbor & riwayat, plus bintang dan ulasan dari tiap penumpang
@@ -88,7 +88,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 ### 🛡️ Panel admin (web)
 - **Dasbor**: pendapatan hari ini & bulan ini, pesanan hari ini, pesanan berjalan, driver online, grafik 14 hari, **peta langsung** driver & pesanan (diperbarui tiap 10 detik)
 - **Verifikasi driver**: driver yang baru daftar berstatus *menunggu verifikasi* dan **tidak bisa online** sampai disetujui admin; admin bisa **menyetujui** atau **menolak** (dengan alasan)
-- **Kelola pengguna**: cari & filter (peran, status), detail (statistik, ulasan, riwayat pesanan), **blokir / aktifkan kembali** akun — akun yang diblokir langsung dikeluarkan dari web & aplikasi
+- **Kelola pengguna**: cari & filter (peran, status), detail (statistik, ulasan, riwayat pesanan), **blokir / aktifkan kembali** akun — akun yang diblokir langsung dikeluarkan dari web & aplikasi, dan pesanannya yang berjalan dibatalkan tanpa biaya (penumpang yang sudah dijemput tetap diantar)
 - **Kelola pesanan**: filter status, tanggal & kata kunci, detail dengan peta & **linimasa**, **batalkan pesanan macet** (alasan terlihat oleh penumpang)
 
 ### 🧪 Mode simulasi (untuk tes & demo)
@@ -126,6 +126,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 
 ### 🔐 Keamanan
 - Middleware `role` → penumpang tidak bisa membuka halaman driver, dan sebaliknya
+- **Nomor HP penumpang** baru terlihat oleh driver setelah pesanan diterima
 - Harga **selalu dihitung ulang di server** (harga kiriman browser diabaikan)
 - Perubahan status memakai *conditional update* sehingga tidak bisa lompat status
 - Rating hanya untuk perjalanan **milik sendiri** yang **sudah selesai**, dan hanya **sekali** (`UPDATE … WHERE rating IS NULL`)

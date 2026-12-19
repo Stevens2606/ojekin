@@ -109,6 +109,7 @@ class _DriverHomeState extends State<DriverHome> {
 
   /// Pindahkan posisi motor & kirim ke server (maks. tiap 5 detik, kecuali dipaksa).
   Future<void> _moveTo(LatLng p, {bool force = false}) async {
+    if (!mounted) return;
     setState(() => pos = p);
     _updateEta();
     final now = DateTime.now();
@@ -119,6 +120,12 @@ class _DriverHomeState extends State<DriverHome> {
     } catch (_) {
       // dicoba lagi pada pergerakan berikutnya
     }
+  }
+
+  /// Pastikan server tahu posisi terbaru sebelum aksi yang dicek jaraknya.
+  Future<void> _syncPosition() async {
+    final p = pos;
+    if (p != null) await _moveTo(p, force: true);
   }
 
   Future<void> _toggleOnline(bool value) async {
@@ -205,6 +212,7 @@ class _DriverHomeState extends State<DriverHome> {
   Future<void> _accept(Ride r) async {
     setState(() => acceptingId = r.id);
     try {
+      await _syncPosition();
       final res = await api.post('/driver/pesanan/${r.id}/terima');
       if (!mounted) return;
       _setActive(Ride.fromJson(Map<String, dynamic>.from(res['active'])), fit: true);
@@ -226,6 +234,7 @@ class _DriverHomeState extends State<DriverHome> {
     final action = r.status == 'accepted' ? 'jemput' : 'selesai';
     setState(() => advancing = true);
     try {
+      await _syncPosition();
       final res = await api.post('/driver/pesanan/${r.id}/$action');
       if (!mounted) return;
       final updated = Ride.fromJson(Map<String, dynamic>.from(res['active']));
@@ -272,6 +281,7 @@ class _DriverHomeState extends State<DriverHome> {
     if (r == null) return;
     setState(() => arriving = true);
     try {
+      await _syncPosition();
       final res = await api.post('/driver/pesanan/${r.id}/tiba');
       if (!mounted) return;
       _setActive(Ride.fromJson(Map<String, dynamic>.from(res['active'])));

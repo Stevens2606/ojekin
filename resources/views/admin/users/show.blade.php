@@ -51,7 +51,7 @@
                 <button class="btn btn-primary">Aktifkan kembali</button>
             </form>
         @else
-            <p class="muted">Akun yang diblokir langsung dikeluarkan dari web & aplikasi dan tidak bisa masuk lagi.</p>
+            <p class="muted">Akun yang diblokir langsung dikeluarkan dari web & aplikasi dan tidak bisa masuk lagi. Pesanannya yang sedang berjalan ikut dibatalkan tanpa biaya, kecuali penumpang yang sudah dijemput.</p>
             <form method="POST" action="{{ route('admin.users.status', $user) }}" class="reason-form"
                   onsubmit="return confirm('Blokir akun {{ addslashes($user->name) }}?')">
                 @csrf <input type="hidden" name="action" value="suspend">
