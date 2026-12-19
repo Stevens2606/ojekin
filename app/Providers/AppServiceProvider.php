@@ -8,6 +8,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -40,6 +41,11 @@ class AppServiceProvider extends ServiceProvider
 
             return $token->user;
         });
+
+        // Tautan tetap https walau proxy hosting tidak meneruskan X-Forwarded-Proto.
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceHttps();
+        }
 
         $this->configurePasswordResetMail();
     }

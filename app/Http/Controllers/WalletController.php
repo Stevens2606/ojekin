@@ -59,7 +59,7 @@ class WalletController extends Controller
         ]);
 
         if ($data['method'] === 'demo') {
-            if (! config('ojekin.simulation')) {
+            if (! $user->canSimulate()) {
                 return response()->json(['message' => 'Isi saldo demo sedang dimatikan.'], 403);
             }
             $topup = TopupService::markPaid(TopupService::create($user, $data['amount'], 'demo'), 'demo');
@@ -136,7 +136,7 @@ class WalletController extends Controller
             'midtrans' => Midtrans::configured(),
             'midtrans_client_key' => Midtrans::clientKey(),
             'midtrans_production' => Midtrans::production(),
-            'demo' => (bool) config('ojekin.simulation'),
+            'demo' => $user->canSimulate(),
             'topup_min' => (int) config('ojekin.payment.topup_min'),
             'topup_max' => (int) config('ojekin.payment.topup_max'),
             'quick_amounts' => [20000, 50000, 100000, 200000],

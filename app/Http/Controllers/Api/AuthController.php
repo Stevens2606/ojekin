@@ -100,6 +100,7 @@ class AuthController extends Controller
             'lng' => $user->lng,
             'rating' => $user->isDriver() ? $user->ratingSummary() : null,
             'balance' => (int) $user->balance,
+            'simulation' => $user->canSimulate(),
         ];
     }
 

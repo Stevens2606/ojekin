@@ -334,7 +334,7 @@ class DriverController extends Controller
      */
     public function simulationTarget(Request $request)
     {
-        abort_unless(config('ojekin.simulation'), 404);
+        abort_unless($request->user()->canSimulate(), 404);
 
         $driver = $request->user();
         $rides = Ride::acceptableBy($driver)->latest()->limit(100)->get();

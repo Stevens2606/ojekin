@@ -45,9 +45,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/riwayat', [HistoryController::class, 'index'])->name('history');
     Route::get('/profil', [ProfileController::class, 'show'])->name('profile');
-    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil', [ProfileController::class, 'update'])->middleware('not-demo')->name('profile.update');
     Route::put('/profil/password', [ProfileController::class, 'updatePassword'])
-        ->middleware('throttle:6,1')->name('profile.password');
+        ->middleware(['throttle:6,1', 'not-demo'])->name('profile.password');
     Route::get('/pengguna/{user}', [ProfileController::class, 'public'])
         ->middleware('throttle:60,1')->name('users.profile');
     // Chat penumpang <-> driver (keduanya memakai rute yang sama)

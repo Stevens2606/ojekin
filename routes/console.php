@@ -1,9 +1,11 @@
 <?php
 
+use App\Console\Commands\CheckHosting;
 use App\Services\ExpiredRides;
 use App\Services\RideDispatcher;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -19,8 +21,13 @@ Artisan::command('ojekin:batalkan-kedaluwarsa', function () {
 })->purpose('Batalkan pesanan yang terlalu lama mencari driver');
 Schedule::command('ojekin:batalkan-kedaluwarsa')->everyMinute()->withoutOverlapping();
 
-// Pindahkan tawaran yang tidak diterima ke driver berikutnya.
-Schedule::call(fn () => RideDispatcher::advanceAll())->name('ojekin-penawaran')->everyFiveSeconds()->withoutOverlapping(1);
+// Pindahkan tawaran yang tidak diterima ke driver berikutnya. Saat ada yang membuka aplikasi, giliran sudah
+// dimajukan tiap kali data diambil; ini hanya cadangan, jadi cukup tiap menit (hosting gratis melarang proses 24 jam).
+Schedule::call(fn () => RideDispatcher::advanceAll())->name('ojekin-penawaran')->everyMinute()->withoutOverlapping(1);
+
+// Tanda bahwa cron berjalan, dibaca ojekin:cek-hosting.
+Schedule::call(fn () => Cache::put(CheckHosting::HEARTBEAT, now()->timestamp, now()->addDay()))->name('ojekin-detak')->everyMinute();
+Schedule::command('auth:clear-resets')->daily();
 
 /*
  * Cek apakah server bisa mengambil rute jalan dari OSRM.

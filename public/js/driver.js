@@ -51,7 +51,7 @@
 
     $('btn-center').addEventListener('click', () => {
         map.setView([state.pos.lat, state.pos.lng], 16);
-        if (!state.live && !hasPos) toast('Posisi belum diketahui. Izinkan GPS atau pakai mode simulasi.', true);
+        if (!state.live && !hasPos) toast('Posisi belum diketahui. Izinkan GPS' + (cfg.urls.simTarget ? ' atau pakai mode simulasi.' : '.'), true);
     });
 
     // ---------- Online / offline ----------
@@ -88,7 +88,7 @@
     function gpsUnavailable() {
         if (gpsWarned) return;
         gpsWarned = true;
-        toast('GPS tidak tersedia. Nyalakan "Mode simulasi" untuk tes di laptop.', true);
+        toast('GPS tidak tersedia. ' + (cfg.urls.simTarget ? 'Nyalakan "Mode simulasi" untuk tes di laptop.' : 'Izinkan akses lokasi di browser.'), true);
     }
 
     function startGps() {
@@ -129,7 +129,7 @@
     setInterval(noOverlap(() => sendLocation()), LOCATION_MS);
 
     // ---------- Mode simulasi ----------
-    $('sim-switch').addEventListener('change', (e) => {
+    $('sim-switch')?.addEventListener('change', (e) => {
         state.simulation = e.target.checked;
         $('sim-banner').hidden = !state.simulation;
         updateSimTools();
@@ -196,7 +196,7 @@
         });
         $('order-empty').hidden = list.length > 0;
         $('order-empty').textContent = state.online && state.locationStale
-            ? 'Posisimu belum diketahui atau sudah lama. Nyalakan GPS (atau Mode simulasi) untuk melihat pesanan.'
+            ? 'Posisimu belum diketahui atau sudah lama. Nyalakan GPS' + (cfg.urls.simTarget ? ' (atau Mode simulasi)' : '') + ' untuk melihat pesanan.'
             : state.online
             ? 'Belum ada pesanan di sekitarmu (radius 10 km). Menunggu…'
             : 'Nyalakan status online untuk menerima pesanan.';

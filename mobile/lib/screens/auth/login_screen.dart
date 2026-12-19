@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../config.dart';
 import '../../state/session.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -155,6 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
                 child: const Text('Belum punya akun? Daftar sekarang'),
               ),
+              if (AppConfig.showDemo) ...[
               const Divider(height: 28),
               const Text('Coba pakai akun demo', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -163,6 +165,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(width: 8),
                 Expanded(child: _DemoChip(emoji: '🏍️', title: 'Driver', onTap: () => _demo('driver@demo.test'))),
               ]),
+              ],
               const SizedBox(height: 16),
               Text('Server: $server',
                   textAlign: TextAlign.center, style: const TextStyle(color: OjColors.muted, fontSize: 12)),

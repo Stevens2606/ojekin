@@ -99,6 +99,7 @@ class RideDispatcher
 
         return User::availableDrivers()
             ->where('status', User::STATUS_ACTIVE)
+            ->where('is_demo', (bool) $ride->passenger->is_demo)
             ->whereNotNull('lat')->whereNotNull('lng')
             ->when($ride->payment_method !== RidePayment::WALLET, fn ($q) => $q->where('balance', '>=', -RidePayment::maxDriverDebt()))
             ->whereDoesntHave('ridesAsDriver', fn ($q) => $q->active())

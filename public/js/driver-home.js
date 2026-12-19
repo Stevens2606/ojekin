@@ -88,7 +88,7 @@
         if (!ul) return;
         $('incoming-empty').hidden = list.length > 0;
         $('incoming-empty').textContent = locationStale
-            ? 'Posisimu belum diketahui atau sudah lama. Nyalakan GPS, atau pakai Mode simulasi di peta kerja.'
+            ? 'Posisimu belum diketahui atau sudah lama. Nyalakan GPS' + (cfg.simulation ? ', atau pakai Mode simulasi di peta kerja.' : '.')
             : 'Menunggu pesanan dalam radius 10 km…';
         const km = (n) => `${String(n).replace('.', ',')} km`;
         syncList(ul, list, {

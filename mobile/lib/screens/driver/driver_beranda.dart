@@ -341,7 +341,7 @@ class _DriverBerandaState extends State<DriverBeranda> {
               child: !isOnline
                   ? const Text('Nyalakan status online untuk melihat pesanan masuk.', style: TextStyle(color: OjColors.muted))
                   : incoming.isEmpty && locationStale
-                      ? const LocationStaleNotice()
+                      ? LocationStaleNotice(simulation: user.simulation)
                       : incoming.isEmpty
                       ? const Row(children: [
                           SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5)),
@@ -389,7 +389,7 @@ class _DriverBerandaState extends State<DriverBeranda> {
           OutlinedButton.icon(
             onPressed: _openMap,
             icon: const Icon(Icons.map_outlined),
-            label: const Text('Buka peta kerja (GPS & mode simulasi)'),
+            label: Text(user.simulation ? 'Buka peta kerja (GPS & mode simulasi)' : 'Buka peta kerja (GPS)'),
           ),
         ]),
       ),

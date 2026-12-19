@@ -30,6 +30,7 @@ class AppUser {
     this.lat,
     this.lng,
     this.rating,
+    this.simulation = true,
   });
 
   final int id;
@@ -45,6 +46,9 @@ class AppUser {
   final double? lat;
   final double? lng;
   final RatingSummary? rating;
+
+  /// Server mengizinkan akun ini memakai mode simulasi.
+  final bool simulation;
 
   bool get isDriver => role == 'driver';
   bool get isActive => status == 'active';
@@ -64,6 +68,7 @@ class AppUser {
         isOnline: j['is_online'] == true,
         lat: _d(j['lat']),
         lng: _d(j['lng']),
+        simulation: j['simulation'] != false,
         rating: j['rating'] is Map ? RatingSummary.fromJson(Map<String, dynamic>.from(j['rating'])) : null,
       );
 }

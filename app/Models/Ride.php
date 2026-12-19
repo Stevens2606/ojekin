@@ -124,8 +124,11 @@ class Ride extends Model
     /** Boleh diterima driver ini: sudah dibuka untuk semua, atau sedang ditawarkan kepadanya. */
     public function scopeAcceptableBy(Builder $query, User $driver): Builder
     {
-        return $query->open()->where(fn ($q) => $q->where('open_to_all', true)
-            ->orWhere(fn ($w) => $w->where('offered_driver_id', $driver->id)->where('offer_expires_at', '>', now())));
+        return $query->open()
+            // Akun demo bisa dipakai siapa saja, jadi hanya boleh bertemu akun demo.
+            ->whereHas('passenger', fn ($q) => $q->where('is_demo', (bool) $driver->is_demo))
+            ->where(fn ($q) => $q->where('open_to_all', true)
+                ->orWhere(fn ($w) => $w->where('offered_driver_id', $driver->id)->where('offer_expires_at', '>', now())));
     }
 
     /** Sisa detik tawaran khusus untuk satu driver; null kalau pesanan terbuka untuk semua. */

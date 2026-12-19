@@ -40,12 +40,11 @@
         </div>
     @endif
 
-    <label class="sim-toggle">
-        <input type="checkbox" id="sim-switch">
-        Mode simulasi (geser posisi dengan klik peta, untuk tes di laptop)
-    </label>
-
-    @if (config('ojekin.simulation'))
+    @if (auth()->user()->canSimulate())
+        <label class="sim-toggle">
+            <input type="checkbox" id="sim-switch">
+            Mode simulasi (geser posisi dengan klik peta, untuk tes di laptop)
+        </label>
         {{-- Alat bantu simulasi (muncul saat Mode simulasi dicentang) --}}
         <div class="sim-tools" id="sim-tools" hidden>
             <button type="button" class="btn btn-sm" id="sim-jump">📍 Pindah ke dekat pesanan</button>
@@ -85,7 +84,7 @@
             noShow: @json(url('/driver/pesanan/__ID__/batal')),
             status: @json(route('driver.status')),
             location: @json(route('driver.location')),
-            simTarget: @json(config('ojekin.simulation') ? route('driver.simulation.target') : null),
+            simTarget: @json(auth()->user()->canSimulate() ? route('driver.simulation.target') : null),
             feed: @json(route('driver.feed')),
             accept: @json(url('/driver/pesanan/__ID__/terima')),
             pickup: @json(url('/driver/pesanan/__ID__/jemput')),

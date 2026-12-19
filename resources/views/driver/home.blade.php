@@ -101,6 +101,7 @@
     window.OJEKIN_DRIVER_HOME = {
         online: @json((bool) $driver->is_online),
         hasActive: @json((bool) $activeRide),
+        simulation: @json($driver->canSimulate()),
         urls: {
             status: @json(route('driver.status')),
             location: @json(route('driver.location')),

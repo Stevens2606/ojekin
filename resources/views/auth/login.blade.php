@@ -107,6 +107,7 @@
 
             <p class="login-switch">Belum punya akun? <a href="{{ route('register') }}">Daftar sekarang</a></p>
 
+            @if (config('ojekin.demo_accounts'))
             <div class="demo-panel">
                 <div class="demo-head">
                     <b>Coba pakai akun demo</b>
@@ -124,6 +125,7 @@
                 </div>
                 <small class="muted">Password keduanya: <code>password</code></small>
             </div>
+            @endif
         </div>
     </section>
 </div>

@@ -38,9 +38,9 @@ Route::prefix('v1')->name('api.')->group(function () {
 
         Route::get('/riwayat', [AccountController::class, 'history'])->name('history');
         Route::get('/profil', [AccountController::class, 'profile'])->name('profile');
-        Route::put('/profil', [AccountController::class, 'updateProfile'])->name('profile.update');
+        Route::put('/profil', [AccountController::class, 'updateProfile'])->middleware('not-demo')->name('profile.update');
         Route::put('/profil/password', [AccountController::class, 'updatePassword'])
-            ->middleware('throttle:6,1')->name('profile.password');
+            ->middleware(['throttle:6,1', 'not-demo'])->name('profile.password');
         Route::get('/pengguna/{user}', [ProfileController::class, 'public'])->name('users.profile');
         Route::get('/rute', [RouteController::class, 'show'])->name('route');
 

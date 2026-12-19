@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Pengaturan aplikasi.
 ///
 /// Alamat server Laravel bisa diubah dari layar login (ikon ⚙️) dan disimpan
@@ -5,6 +7,9 @@
 /// - `--dart-define=API_URL=https://...` saat build/run, atau
 /// - `http://10.0.2.2:8000` (alamat laptop dilihat dari emulator Android).
 class AppConfig {
+  /// Tombol akun demo di layar login. APK rilis: hanya kalau dibuat dengan `--dart-define=DEMO=true`.
+  static const bool showDemo = bool.fromEnvironment('DEMO', defaultValue: !kReleaseMode);
+
   static const String defaultServer = String.fromEnvironment(
     'API_URL',
     defaultValue: 'http://10.0.2.2:8000',

@@ -3,9 +3,15 @@
 return [
     /*
     | Fitur bantuan simulasi untuk tes & demo (driver "pindah" ke dekat pesanan,
-    | jalan otomatis). Matikan di server sungguhan: OJEKIN_SIMULATION=false
+    | jalan otomatis) dan isi saldo demo. OJEKIN_SIMULATION:
+    | - true  : semua orang (laptop)
+    | - demo  : hanya akun demo dari "php artisan ojekin:akun-demo" (server publik)
+    | - false : tidak ada (bawaan di production)
     */
-    'simulation' => (bool) env('OJEKIN_SIMULATION', true),
+    'simulation' => env('OJEKIN_SIMULATION', env('APP_ENV', 'production') !== 'production'),
+
+    // Tampilkan akun demo di halaman masuk.
+    'demo_accounts' => (bool) env('OJEKIN_DEMO_ACCOUNTS', env('APP_ENV', 'production') !== 'production'),
 
     /*
     | Aturan pembatalan

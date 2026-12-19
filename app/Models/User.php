@@ -33,6 +33,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_online' => 'boolean',
+            'is_demo' => 'boolean',
             'lat' => 'float',
             'lng' => 'float',
             'location_updated_at' => 'datetime',
@@ -45,6 +46,14 @@ class User extends Authenticatable
     public function apiTokens(): HasMany
     {
         return $this->hasMany(ApiToken::class);
+    }
+
+    /** Boleh memakai mode simulasi & isi saldo demo (lihat config/ojekin.php). */
+    public function canSimulate(): bool
+    {
+        $mode = config('ojekin.simulation');
+
+        return $mode === 'demo' ? (bool) $this->is_demo : filter_var($mode, FILTER_VALIDATE_BOOLEAN);
     }
 
     public function isAdmin(): bool

@@ -13,10 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Percayai header X-Forwarded-* dari tunnel HTTPS (Cloudflare Tunnel / ngrok)
-        // atau hosting, supaya URL yang dibuat Laravel memakai https:// (tanpa ini
-        // CSS/JS diblokir browser sebagai "mixed content" dan GPS tidak jalan).
-        $middleware->trustProxies(at: '*');
+        // Proxy yang dipercaya diatur di config/trustedproxy.php (TRUSTED_PROXIES).
 
         // Ganti password mengeluarkan sesi web di perangkat lain.
         $middleware->authenticateSessions();
@@ -24,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
             'active' => \App\Http\Middleware\EnsureAccountActive::class,
+            'not-demo' => \App\Http\Middleware\BlockDemoAccount::class,
         ]);
 
         // Pengguna yang sudah login dan membuka /login diarahkan ke dashboard-nya.

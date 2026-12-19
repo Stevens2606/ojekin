@@ -11,7 +11,7 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
-![Tests](https://img.shields.io/badge/tes-135%20lulus-0b8a4a)
+![Tests](https://img.shields.io/badge/tes-151%20lulus-0b8a4a)
 
 </div>
 
@@ -97,7 +97,7 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 
 ### 🧪 Mode simulasi (untuk tes & demo)
 - Driver bisa **pindah ke dekat pesanan** mana pun dan **jalan otomatis** mengikuti rute jalan (1× / 5× / 10× / 20×), sehingga alur jemput → antar & waktu tiba bisa dicoba tanpa bergerak sungguhan
-- Matikan di server sungguhan dengan `OJEKIN_SIMULATION=false`
+- Di server publik: `OJEKIN_SIMULATION=demo` (hanya akun demo) atau `false`; bawaan di production mati
 
 ### 📱 Aplikasi Android (Flutter)
 - Folder [`mobile/`](mobile/README.md): **satu aplikasi untuk penumpang & driver**, tampilan menyesuaikan peran
@@ -208,6 +208,9 @@ Kalau server sudah punya alamat publik, isi **Payment Notification URL** di dasb
 ### ✉️ Mengirim email (lupa password)
 Bawaannya `MAIL_MAILER=log`: email **tidak dikirim**, hanya ditulis ke `storage/logs/laravel.log`, jadi tautannya bisa disalin dari sana saat tes di laptop.
 Untuk mengirim sungguhan, isi `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, dan `MAIL_FROM_ADDRESS` di `.env`, pastikan `APP_URL` alamat yang bisa dibuka pengguna, lalu jalankan `php artisan config:clear`.
+
+### 🌍 Memasang di server publik
+Lihat **[docs/HOSTING.md](docs/HOSTING.md)** (pilihan hosting, langkah, dan pengaman). Periksa pengaturannya dengan `php artisan ojekin:cek-hosting`.
 
 ### Pakai MySQL
 Ubah `.env`:

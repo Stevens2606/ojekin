@@ -76,6 +76,10 @@ nyalakan **Online** + **Mode simulasi**, klik peta dekat titik jemput). Atau seb
 flutter build apk --release
 ```
 Hasil: `build/app/outputs/flutter-apk/app-release.apk` — bisa dikirim & diinstal di HP Android lain.
+Alamat server & tombol akun demo ditentukan saat membuat APK:
+`flutter build apk --release --dart-define=API_URL=https://alamat-kamu --dart-define=DEMO=true`
+(tanpa `DEMO=true`, tombol akun demo tidak tampil di APK rilis).
+
 APK rilis ini memakai kunci debug (cukup untuk tugas/demo, bukan untuk Play Store).
 
 ## Tes

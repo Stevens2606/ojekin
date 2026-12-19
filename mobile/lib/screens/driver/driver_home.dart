@@ -36,6 +36,9 @@ class _DriverHomeState extends State<DriverHome> {
 
   late bool online = session.user!.isOnline;
   bool simulate = false;
+
+  /// Server mengizinkan akun ini memakai mode simulasi.
+  bool get canSimulate => session.user?.simulation ?? false;
   bool toggling = false;
   late LatLng pos = LocationService.startPosition(session.user!.lat, session.user!.lng);
 
@@ -103,7 +106,7 @@ class _DriverHomeState extends State<DriverHome> {
       final first = await LocationService.current();
       if (!simulate) _moveTo(first, force: true);
     } catch (e) {
-      if (mounted && !simulate) toast(context, '$e Nyalakan "Mode simulasi" untuk tes tanpa GPS.', error: true);
+      if (mounted && !simulate) toast(context, canSimulate ? '$e Nyalakan "Mode simulasi" untuk tes tanpa GPS.' : '$e', error: true);
     }
   }
 
@@ -560,7 +563,8 @@ class _DriverHomeState extends State<DriverHome> {
             onChanged: toggling ? null : _toggleOnline,
           ),
         ]),
-        CheckboxListTile(
+        if (user.simulation)
+          CheckboxListTile(
           value: simulate,
           onChanged: (v) => _setSimulate(v ?? false),
           contentPadding: EdgeInsets.zero,
@@ -578,7 +582,7 @@ class _DriverHomeState extends State<DriverHome> {
             textAlign: TextAlign.center, style: TextStyle(color: OjColors.muted)),
       );
     }
-    if (nearby.isEmpty && locationStale) return const LocationStaleNotice();
+    if (nearby.isEmpty && locationStale) return LocationStaleNotice(simulation: canSimulate);
     if (nearby.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),

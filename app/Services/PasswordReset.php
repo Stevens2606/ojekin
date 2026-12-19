@@ -24,7 +24,12 @@ class PasswordReset
      */
     public static function sendLink(string $email): void
     {
-        defer(fn () => Password::sendResetLink(['email' => $email]));
+        defer(function () use ($email) {
+            // Password akun demo diumumkan dan dipakai bersama, jadi tidak boleh diganti.
+            if (! User::where('email', $email)->where('is_demo', true)->exists()) {
+                Password::sendResetLink(['email' => $email]);
+            }
+        });
     }
 
     /**

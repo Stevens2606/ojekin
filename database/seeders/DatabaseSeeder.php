@@ -8,10 +8,17 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Akun demo. Password semuanya: "password".
+     * Akun contoh untuk laptop. Password semuanya: "password", jadi tidak dibuat di production
+     * (di sana pakai ojekin:buat-admin dan ojekin:akun-demo).
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->warn('Akun contoh tidak dibuat di production. Pakai ojekin:buat-admin dan ojekin:akun-demo.');
+
+            return;
+        }
+
         User::updateOrCreate(
             ['email' => 'admin@demo.test'],
             [

@@ -258,13 +258,16 @@ class PayTag extends StatelessWidget {
 
 /// Server belum punya posisi terbaru driver, jadi pesanan belum bisa ditampilkan.
 class LocationStaleNotice extends StatelessWidget {
-  const LocationStaleNotice({super.key});
+  const LocationStaleNotice({super.key, required this.simulation});
+
+  final bool simulation;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: Text('Posisimu belum diketahui atau sudah lama. Nyalakan GPS, atau pakai Mode simulasi di peta kerja.',
-            textAlign: TextAlign.center, style: TextStyle(color: OjColors.muted)),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Text(
+            'Posisimu belum diketahui atau sudah lama. Nyalakan GPS${simulation ? ', atau pakai Mode simulasi di peta kerja' : ''}.',
+            textAlign: TextAlign.center, style: const TextStyle(color: OjColors.muted)),
       );
 }
 

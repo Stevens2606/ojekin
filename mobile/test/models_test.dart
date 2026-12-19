@@ -30,6 +30,13 @@ final rideJson = {
 };
 
 void main() {
+  test('izin simulasi mengikuti server; server lama dianggap mengizinkan', () {
+    final json = {'id': 1, 'name': 'Andi', 'email': 'a@tes.id', 'role': 'driver'};
+    expect(AppUser.fromJson({...json, 'simulation': false}).simulation, isFalse);
+    expect(AppUser.fromJson({...json, 'simulation': true}).simulation, isTrue);
+    expect(AppUser.fromJson(json).simulation, isTrue);
+  });
+
   test('Ride.fromJson membaca data dari API', () {
     final r = Ride.fromJson(rideJson);
     expect(r.id, 7);

@@ -91,6 +91,24 @@ void main() {
     expect(find.byType(LoginScreen), findsNothing);
   });
 
+  for (final allowed in [true, false]) {
+    testWidgets('saklar simulasi ${allowed ? 'tampil' : 'tidak tampil'} sesuai izin server', (tester) async {
+      final s = Session(httpClient: MockClient((req) async {
+        if (req.url.path.endsWith('/me')) return json({'user': {...driverJson, 'simulation': allowed}});
+        if (req.url.path.endsWith('/driver/pesanan')) return json({'active': null, 'nearby': []});
+        return json({'message': 'tidak dipakai di tes'}, 500);
+      }));
+      await tester.pumpWidget(app(s));
+      await tester.runAsync(s.init);
+      await tester.pump();
+      tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute(builder: (_) => const DriverHome()));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('Mode simulasi (geser'), allowed ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('sesi berakhir di layar peta kembali ke login tanpa crash', (tester) async {
     var valid = true;
     final s = Session(httpClient: MockClient((req) async {
