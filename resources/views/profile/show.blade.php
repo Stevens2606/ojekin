@@ -32,7 +32,7 @@
             <b>{{ $profile['completed_trips'] }}</b>
         </div>
         <div class="stat">
-            <small>{{ $isDriver ? 'Total pendapatan' : 'Total pengeluaran' }}</small>
+            <small>{{ $isDriver ? 'Total pendapatan bersih' : 'Total pengeluaran' }}</small>
             <b>{{ $rp($totalMoney) }}</b>
         </div>
         @if ($isDriver)

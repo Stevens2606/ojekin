@@ -17,7 +17,7 @@ class HistoryController extends Controller
         return view('history.index', [
             'isDriver' => $user->isDriver(),
             'totalTrips' => (clone $completed)->count(),
-            'totalMoney' => (int) (clone $completed)->sum($user->isDriver() ? \Illuminate\Support\Facades\DB::raw('CASE WHEN driver_earning > 0 THEN driver_earning ELSE price END') : 'price'),
+            'totalMoney' => $user->totalMoney(),
             'totalKm' => (float) (clone $completed)->sum('distance_km'),
             'rating' => $user->isDriver() ? $user->ratingSummary() : null,
             'rides' => $relation->with($user->isDriver() ? 'passenger' : 'driver')

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable(['name', 'email', 'password', 'role', 'status', 'status_reason', 'status_changed_at', 'phone', 'vehicle_plate', 'is_online', 'lat', 'lng', 'location_updated_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -142,6 +143,14 @@ class User extends Authenticatable
     public function ridesAsDriver(): HasMany
     {
         return $this->hasMany(Ride::class, 'driver_id');
+    }
+
+    /** Total uang dari perjalanan selesai: pendapatan bersih (driver) atau pengeluaran (penumpang). */
+    public function totalMoney(): int
+    {
+        return (int) ($this->isDriver()
+            ? $this->ridesAsDriver()->where('status', Ride::COMPLETED)->sum(DB::raw(Ride::NET_EARNING_SQL))
+            : $this->ridesAsPassenger()->where('status', Ride::COMPLETED)->sum('price'));
     }
 
     /**

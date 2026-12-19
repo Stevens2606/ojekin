@@ -17,8 +17,7 @@ class ProfileController extends Controller
         return view('profile.show', [
             'user' => $user,
             'profile' => $user->publicProfile(),
-            'totalMoney' => (int) ($user->isDriver() ? $user->ridesAsDriver() : $user->ridesAsPassenger())
-                ->where('status', 'completed')->sum('price'),
+            'totalMoney' => $user->totalMoney(),
         ]);
     }
 

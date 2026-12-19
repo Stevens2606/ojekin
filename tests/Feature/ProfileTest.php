@@ -94,4 +94,17 @@ class ProfileTest extends TestCase
         $this->getJson("/pengguna/{$d->id}")->assertUnauthorized();
         $this->actingAs($this->passenger())->getJson("/pengguna/{$d->id}")->assertNotFound();
     }
+
+    public function test_profil_driver_menampilkan_pendapatan_bersih_sama_dengan_riwayat(): void
+    {
+        $p = $this->passenger();
+        $d = $this->driver();
+        $this->ride($p, $d, ['price' => 10000, 'commission' => 1000, 'driver_earning' => 9000]);
+        $this->ride($p, $d, ['price' => 12500]); // pesanan lama sebelum ada komisi: harga penuh
+
+        $this->actingAs($d)->get('/profil')->assertOk()
+            ->assertSee('Total pendapatan bersih')->assertSee('Rp 21.500')->assertDontSee('Rp 22.500');
+        $this->actingAs($d)->get('/riwayat')->assertOk()->assertSee('Rp 21.500');
+        $this->actingAs($p)->get('/profil')->assertOk()->assertSee('Rp 22.500');
+    }
 }

@@ -17,7 +17,7 @@
         <small>{{ number_format($totalKm, 1, ',', '.') }} km</small>
     </div>
     <div class="stat">
-        <small>{{ $isDriver ? 'Total pendapatan' : 'Total pengeluaran' }}</small>
+        <small>{{ $isDriver ? 'Total pendapatan bersih' : 'Total pengeluaran' }}</small>
         <b>{{ $rp($totalMoney) }}</b>
     </div>
     @if ($isDriver)

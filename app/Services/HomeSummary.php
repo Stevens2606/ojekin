@@ -48,8 +48,7 @@ class HomeSummary
         $today = now()->startOfDay();
         $week = now()->startOfWeek();
         $doneToday = (clone $done)->where('completed_at', '>=', $today);
-        // Pendapatan bersih (setelah komisi). Pesanan lama sebelum ada komisi memakai harga penuh.
-        $net = DB::raw('CASE WHEN driver_earning > 0 THEN driver_earning ELSE price END');
+        $net = DB::raw(Ride::NET_EARNING_SQL);
 
         return [
             'rating' => $driver->ratingSummary(),

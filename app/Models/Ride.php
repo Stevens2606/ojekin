@@ -19,6 +19,9 @@ class Ride extends Model
     /** Status yang berarti perjalanan masih berjalan. */
     public const ACTIVE_STATUSES = [self::SEARCHING, self::ACCEPTED, self::PICKED_UP];
 
+    /** Pendapatan bersih driver (setelah komisi). Pesanan lama sebelum ada komisi memakai harga penuh. */
+    public const NET_EARNING_SQL = 'CASE WHEN driver_earning > 0 THEN driver_earning ELSE price END';
+
     public const STATUS_LABELS = [
         self::SEARCHING => 'Mencari driver',
         self::ACCEPTED => 'Driver menuju lokasi jemput',
