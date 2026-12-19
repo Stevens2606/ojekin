@@ -1,22 +1,25 @@
 # Rencana hosting Ojekin
 
-Status: **persiapan selesai, belum di-deploy.**
+Status: **persiapan selesai, belum di-deploy; menunggu email aktivasi Serv00.**
 
 ## Pilihan tempat (dicek 19 Desember 2026)
 
-Syarat: gratis, **tanpa kartu kredit**, PHP 8.3, MySQL/MariaDB, cron.
+Syarat: gratis, **tanpa kartu kredit**, **tanpa email kampus**, PHP 8.3, MySQL/MariaDB, cron.
 
-| | Serv00 (utama) | Azure for Students (cadangan) | HelioHost Johnny (cadangan) |
-|---|---|---|---|
-| Kartu kredit | tidak disebut di formulir; semua layanan dinyatakan gratis | dinyatakan tidak perlu | tidak disebut |
-| Syarat daftar | ditinjau manual, sampai 72 jam; pendaftar dibatasi kuota | mahasiswa aktif, email kampus | kuota harian, dibuka 2x sehari |
-| PHP 8.3 | ya (bawaan) | pasang sendiri di VM | "PHP 8", versi persisnya tidak tertulis |
-| Database | MySQL 8.0 | pasang sendiri, atau MySQL Flexible Server 750 jam/bulan | MariaDB |
-| SSH | ya | ya (root) | tidak tertulis |
-| Cron | ya; contoh resminya tiap 2 menit, jarak minimum tidak tertulis | ya | ya |
-| Batasan | 3 GB, 512 MB RAM, 15 proses; akun dihapus kalau 90 hari tidak login ke panel/SSH | kredit US$100 untuk 12 bulan; keamanan server diurus sendiri | 1 GB; ditangguhkan kalau 30 hari tidak login |
+| | Serv00 (utama) | HelioHost Johnny (cadangan) |
+|---|---|---|
+| Kartu kredit | tidak disebut di formulir; semua layanan dinyatakan gratis | tidak disebut |
+| Syarat daftar | ditinjau manual, sampai 72 jam; pendaftar dibatasi kuota | kuota harian, dibuka 2x sehari |
+| PHP 8.3 | ya (bawaan) | "PHP 8", versi persisnya tidak tertulis |
+| Database | MySQL 8.0 | MariaDB |
+| SSH | ya | tidak tertulis |
+| Cron | ya; contoh resminya tiap 2 menit, jarak minimum tidak tertulis | ya |
+| Batasan | 3 GB, 512 MB RAM, 15 proses; akun dihapus kalau 90 hari tidak login ke panel/SSH | 1 GB; ditangguhkan kalau 30 hari tidak login |
+
+Kalau Serv00 gagal, sebelum pindah ke HelioHost pastikan dulu PHP-nya minimal 8.3 dan ada SSH. Tanpa SSH, langkah deploy di bawah harus diubah.
 
 Tidak dipilih:
+- **Azure for Students**: wajib mahasiswa aktif dengan email kampus.
 - **alwaysdata Free**: wajib validasi kartu kredit.
 - **InfinityFree**: SSH dan cron tidak disebut di situs resminya.
 - **Render Free**: tanpa MySQL, disk tidak permanen. **Railway Free**: cron tidak tersedia.
