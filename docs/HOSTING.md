@@ -4,46 +4,61 @@ Status: **persiapan selesai, belum di-deploy.**
 
 ## Pilihan tempat (dicek 19 Desember 2026)
 
-| | alwaysdata Free | DomaiNesia Nimbus Go | VPS (DomaiNesia Cloud VPS Lite) | Laravel Cloud Starter |
-|---|---|---|---|---|
-| Biaya | Rp 0 | Rp 32.000/bulan | Rp 48.000/bulan | US$5/bulan + pemakaian |
-| PHP 8.3 | ya | tertulis "8.x", tanyakan dulu | pasang sendiri | ya |
-| Database | MariaDB, SQLite | MySQL, SQLite | bebas | MySQL terpisah (disk tidak permanen, jadi bukan SQLite) |
-| SSH | ya | ya | ya (root) | tidak perlu |
-| Cron tiap menit | ya | ada cron, jarak minimum tidak tertulis | ya | ya |
-| Domain sendiri | tidak (`nama.alwaysdata.net`) | ya | ya | ya |
-| Batasan | 1 GB disk, 256 MB RAM, nonkomersial, harus login ke panel tiap 120 hari | - | keamanan & pembaruan server diurus sendiri | tagihan mengikuti pemakaian |
+Syarat: gratis, **tanpa kartu kredit**, PHP 8.3, MySQL/MariaDB, cron.
 
-**Saran: mulai dari alwaysdata Free dengan MariaDB.** Kalau butuh domain sendiri, pindah ke hosting berbayar yang memastikan PHP 8.3, SSH, dan cron tiap menit.
+| | Serv00 (utama) | Azure for Students (cadangan) | HelioHost Johnny (cadangan) |
+|---|---|---|---|
+| Kartu kredit | tidak disebut di formulir; semua layanan dinyatakan gratis | dinyatakan tidak perlu | tidak disebut |
+| Syarat daftar | ditinjau manual, sampai 72 jam; pendaftar dibatasi kuota | mahasiswa aktif, email kampus | kuota harian, dibuka 2x sehari |
+| PHP 8.3 | ya (bawaan) | pasang sendiri di VM | "PHP 8", versi persisnya tidak tertulis |
+| Database | MySQL 8.0 | pasang sendiri, atau MySQL Flexible Server 750 jam/bulan | MariaDB |
+| SSH | ya | ya (root) | tidak tertulis |
+| Cron | ya; contoh resminya tiap 2 menit, jarak minimum tidak tertulis | ya | ya |
+| Batasan | 3 GB, 512 MB RAM, 15 proses; akun dihapus kalau 90 hari tidak login ke panel/SSH | kredit US$100 untuk 12 bulan; keamanan server diurus sendiri | 1 GB; ditangguhkan kalau 30 hari tidak login |
 
-MariaDB/MySQL dipilih karena saldo memakai `lockForUpdate()`, yang tidak berpengaruh di SQLite. SQLite tetap cukup untuk demo kecil.
+Tidak dipilih:
+- **alwaysdata Free**: wajib validasi kartu kredit.
+- **InfinityFree**: SSH dan cron tidak disebut di situs resminya.
+- **Render Free**: tanpa MySQL, disk tidak permanen. **Railway Free**: cron tidak tersedia.
 
-Sumber: [harga alwaysdata](https://help.alwaysdata.com/en/docs/admin-billing/billing/public-cloud-prices/) · [cron alwaysdata](https://help.alwaysdata.com/en/docs/web-hosting/tasks/) · [hosting DomaiNesia](https://www.domainesia.com/hosting/) · [harga Laravel Cloud](https://laravel.com/cloud/docs/pricing)
+Kalau nanti siap membayar: DomaiNesia Nimbus Go, Rp 32.000/bulan (pastikan dulu PHP 8.3 dan cron tiap menit).
 
-## Langkah deploy
+Sumber: [Serv00](https://www.serv00.com/) · [ketentuan Serv00](https://www.serv00.com/terms-of-service) · [dokumentasi Serv00](https://docs.serv00.com/) · [Azure for Students](https://azure.microsoft.com/en-us/free/students/) · [HelioHost](https://heliohost.org/signup/) · [Render](https://render.com/docs/free) · [Railway](https://docs.railway.com/reference/pricing/free-trial)
 
-Semua tes sudah lulus di MariaDB 10.11 (19 Desember 2026). Untuk mengulang di database kosong:
+## Langkah deploy di Serv00
+
+Semua tes sudah lulus di MariaDB 10.11 (19 Desember 2026), belum di MySQL 8.0 yang dipakai Serv00. Untuk mengulang di database kosong:
 `DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=ojekin_tes DB_USERNAME=root DB_PASSWORD= php artisan test` (isi database itu akan dihapus).
 
-1. Buat akun hosting, database MariaDB, dan akses SSH. Pilih PHP 8.3.
-2. Di server lewat SSH:
+`LOGIN` = nama akun, `X` = nomor server, keduanya dari email aktivasi.
+
+1. Daftar di https://www.serv00.com/register-account/ dan tunggu email aktivasi.
+2. Masuk: `ssh LOGIN@sX.serv00.com`, lalu cek `php -v`, `composer --version`, `git --version`.
+3. Buat database (panel DevilWEB, atau `devil mysql db add NAMA LOGIN_DB`). Host database: `mysqlX.serv00.com`.
+4. Pasang kode di luar folder situs, supaya `.env` tidak pernah bisa dibuka dari web:
    ```bash
-   git clone https://github.com/Stevens2606/ojekin.git && cd ojekin
+   cd ~ && git clone https://github.com/Stevens2606/ojekin.git && cd ojekin
    composer install --no-dev --optimize-autoloader
-   cp .env.production.example .env    # lalu isi APP_URL, DB_*, Midtrans sandbox, MAIL_*
-   chmod 600 .env
+   cp .env.production.example .env && chmod 600 .env
    php artisan key:generate --force
+   ```
+5. Isi `.env`: `APP_URL=https://LOGIN.serv00.net`, `DB_*`, kunci Midtrans **sandbox**.
+6. Siapkan data:
+   ```bash
    php artisan migrate --force
    php artisan ojekin:buat-admin email-kamu@contoh.com
    php artisan ojekin:akun-demo       # opsional, untuk pengunjung portofolio
    php artisan optimize
    ```
-3. Arahkan folder situs ke **`ojekin/public`**, bukan `ojekin`. Kalau salah, `.env` bisa terbuka ke publik.
-4. Pasang cron tiap menit: `cd /path/ojekin && php artisan schedule:run`
-5. Tunggu 2 menit, lalu jalankan `php artisan ojekin:cek-hosting`. Jangan bagikan alamatnya sebelum lulus.
-6. Cek manual: `https://alamat/.env` harus 404, login, pesan, terima, isi saldo sandbox, dan `TRUSTED_PROXIES` (lihat di bawah).
-7. Di dasbor Midtrans **sandbox**, isi Payment Notification URL: `https://alamat/midtrans/notifikasi`
-8. Aplikasi Android: `flutter build apk --release --dart-define=API_URL=https://alamat --dart-define=DEMO=true`
+7. Arahkan `~/domains/LOGIN.serv00.net/public_html` ke `~/ojekin/public` dengan symlink. Cara ini **tidak tertulis di dokumentasi Serv00**, jadi dicoba dulu. Kalau ditolak, hanya isi `public/` yang disalin ke `public_html` dan `index.php`-nya disesuaikan; jangan menyalin seluruh proyek ke sana.
+8. Pasang sertifikat Let's Encrypt lewat panel (SSL > WWW websites), lalu `devil www options LOGIN.serv00.net sslonly on`.
+9. Cron tiap menit (atau tiap 2 menit kalau ditolak): `cd ~/ojekin && php artisan schedule:run`
+10. Tunggu 3 menit, lalu `php artisan ojekin:cek-hosting`. Jangan bagikan alamatnya sebelum lulus.
+11. Cek manual: `https://LOGIN.serv00.net/.env` harus 404, login, pesan, terima, isi saldo sandbox, dan `TRUSTED_PROXIES` (lihat di bawah).
+12. Di dasbor Midtrans **sandbox**, isi Payment Notification URL: `https://LOGIN.serv00.net/midtrans/notifikasi`
+13. Aplikasi Android: `flutter build apk --release --dart-define=API_URL=https://LOGIN.serv00.net --dart-define=DEMO=true`
+
+Rutin: login ke panel atau SSH minimal tiap bulan (batasnya 90 hari), dan unduh cadangan database sendiri karena Serv00 tidak menjaminnya.
 
 ### Memperbarui versi
 ```bash
