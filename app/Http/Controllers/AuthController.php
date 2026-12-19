@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -52,11 +53,12 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:20'],
+            'phone' => Phone::RULES,
             'role' => ['required', Rule::in([User::ROLE_PASSENGER, User::ROLE_DRIVER])],
             'vehicle_plate' => ['nullable', 'required_if:role,driver', 'string', 'max:20'],
             'password' => ['required', 'confirmed', Password::min(8)],
         ], [
+            ...Phone::MESSAGES,
             'vehicle_plate.required_if' => 'Plat nomor wajib diisi untuk driver.',
         ]);
 

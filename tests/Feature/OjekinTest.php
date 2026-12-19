@@ -224,4 +224,18 @@ class OjekinTest extends TestCase
         $this->actingAs($passenger)->get('/riwayat')->assertOk()
             ->assertDontSee(route('passenger.rides.rate', $ride), false);
     }
+
+    public function test_daftar_di_web_menolak_nomor_hp_yang_bukan_nomor(): void
+    {
+        $data = ['name' => ' Budi ', 'email' => 'budi@test.id', 'role' => 'passenger',
+            'password' => 'rahasia123', 'password_confirmation' => 'rahasia123'];
+
+        foreach (['bukan nomor', '0812', '08123456789012345678901'] as $phone) {
+            $this->post('/daftar', $data + ['phone' => $phone])->assertSessionHasErrors('phone');
+        }
+        $this->assertDatabaseMissing('users', ['email' => 'budi@test.id']);
+
+        $this->post('/daftar', $data + ['phone' => '+62 812-3456-7890'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('users', ['email' => 'budi@test.id', 'name' => 'Budi', 'phone' => '+62 812-3456-7890']);
+    }
 }

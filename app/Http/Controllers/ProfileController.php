@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -28,10 +29,10 @@ class ProfileController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s]{8,20}$/'],
+            'phone' => Phone::RULES,
             'vehicle_plate' => [Rule::requiredIf($user->isDriver()), 'nullable', 'string', 'max:20'],
         ], [
-            'phone.regex' => 'No. HP hanya boleh angka, spasi, + atau - (8–20 karakter).',
+            ...Phone::MESSAGES,
             'vehicle_plate.required' => 'Plat nomor wajib diisi untuk driver.',
         ], ['name' => 'nama', 'phone' => 'no. HP', 'vehicle_plate' => 'plat nomor']);
 
