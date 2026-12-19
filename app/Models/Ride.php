@@ -104,6 +104,23 @@ class Ride extends Model
         return $query->whereIn('status', self::ACTIVE_STATUSES);
     }
 
+    /** Masih mencari driver dan belum kedaluwarsa. */
+    public function scopeOpen(Builder $query): Builder
+    {
+        return $query->where('status', self::SEARCHING)->where('created_at', '>', self::searchCutoff());
+    }
+
+    /** Sudah terlalu lama mencari driver. */
+    public function scopeExpired(Builder $query): Builder
+    {
+        return $query->where('status', self::SEARCHING)->where('created_at', '<=', self::searchCutoff());
+    }
+
+    private static function searchCutoff(): \Illuminate\Support\Carbon
+    {
+        return now()->subMinutes(config('ojekin.expire.search_minutes'));
+    }
+
     /** Penumpang boleh menilai: perjalanan selesai, ada driver, dan belum dinilai. */
     public function canBeRated(): bool
     {

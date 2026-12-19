@@ -4,6 +4,7 @@
     const cfg = window.OJEKIN_DRIVER;
     const POLL_MS = 3000;       // ambil daftar pesanan
     const LOCATION_MS = 5000;   // kirim lokasi GPS
+    const HEARTBEAT_MS = 60000; // kirim ulang walau diam, supaya tetap dianggap online
 
     const $ = (id) => document.getElementById(id);
     const savedPos = { lat: cfg.driver.lat, lng: cfg.driver.lng };
@@ -26,6 +27,8 @@
         pos: startPos,
         live: false,                  // true kalau pos berasal dari GPS / mode simulasi; hanya itu yang dikirim ke server
         lastSent: null,
+        lastSentAt: 0,
+        locationStale: false,         // server belum punya posisi terbaru
         gpsWatch: null,
         me: null,                     // marker posisi driver
         active: null,                 // pesanan yang sedang dikerjakan
@@ -110,10 +113,11 @@
         if (!state.live) return;
         if (!state.online && !state.active) return;
         const same = state.lastSent && state.lastSent.lat === state.pos.lat && state.lastSent.lng === state.pos.lng;
-        if (same && !force) return;
+        if (same && !force && Date.now() - state.lastSentAt < HEARTBEAT_MS) return;
         try {
             await api(cfg.urls.location, 'POST', state.pos);
             state.lastSent = { ...state.pos };
+            state.lastSentAt = Date.now();
         } catch (e) { /* coba lagi nanti */ }
     }
     setInterval(noOverlap(() => sendLocation()), LOCATION_MS);
@@ -183,7 +187,9 @@
             remove: (li) => removeNearbyMarker(li.dataset.key),
         });
         $('order-empty').hidden = list.length > 0;
-        $('order-empty').textContent = state.online
+        $('order-empty').textContent = state.online && state.locationStale
+            ? 'Posisimu belum diketahui atau sudah lama. Nyalakan GPS (atau Mode simulasi) untuk melihat pesanan.'
+            : state.online
             ? 'Belum ada pesanan di sekitarmu (radius 10 km). Menunggu…'
             : 'Nyalakan status online untuk menerima pesanan.';
     }
@@ -441,6 +447,7 @@
                 else { state.active = res.active; updateDriverEta(); }
             } else {
                 if (state.active) showActive(null);
+                state.locationStale = res.location_stale;
                 renderNearby(res.nearby);
             }
         } catch (e) { /* coba lagi nanti */ }

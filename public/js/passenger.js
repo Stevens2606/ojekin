@@ -405,7 +405,7 @@
             if (ride.status === 'accepted') { toast('Driver ditemukan! 🎉'); fitPoints(); }
             if (ride.status === 'picked_up') toast('Kamu sudah dijemput. Selamat jalan!');
             if (ride.status === 'completed') toast('Perjalanan selesai. Terima kasih!');
-            if (ride.status === 'cancelled') toast('Pesanan dibatalkan.');
+            if (ride.status === 'cancelled') toast(ride.cancelled_by === 'system' ? `Pesanan dibatalkan otomatis. ${ride.cancel_reason}` : 'Pesanan dibatalkan.', ride.cancelled_by === 'system');
         }
 
         if (['completed', 'cancelled'].includes(ride.status)) stopPolling();
@@ -618,9 +618,9 @@
             }
             return '';
         }
-        const who = ride.cancelled_by === 'admin' ? 'admin' : 'driver';
+        const who = { admin: 'oleh admin', system: 'otomatis' }[ride.cancelled_by] || 'oleh driver';
         const fee = ride.cancel_fee > 0 ? ' ' + feeText(ride, ride.cancel_fee) : (ride.payment_method === 'wallet' ? ' Saldo OjekinPay sudah dikembalikan.' : '');
-        return `<div class="login-alert">Pesanan dibatalkan oleh ${who}${ride.cancel_reason ? ': ' + escapeHtml(ride.cancel_reason) : ''}.${fee}</div>`;
+        return `<div class="login-alert">Pesanan dibatalkan ${who}${ride.cancel_reason ? ': ' + escapeHtml(ride.cancel_reason) : ''}.${fee}</div>`;
     }
 
     function arrivedBanner(ride) {

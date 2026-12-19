@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ride;
-use App\Services\AdminRideCancellation;
+use App\Services\RideCancellation;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -60,7 +60,7 @@ class RideController extends Controller
             'reason' => ['required', 'string', 'max:255'],
         ], ['reason.required' => 'Tulis alasan pembatalan.']);
 
-        $updated = AdminRideCancellation::cancel($ride, trim($data['reason']));
+        $updated = RideCancellation::cancel($ride, trim($data['reason']));
 
         return back()->with($updated ? 'success' : 'error', $updated
             ? "Pesanan #{$ride->id} dibatalkan."

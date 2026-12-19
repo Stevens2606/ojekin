@@ -17,6 +17,7 @@ class HomeSummary
      */
     public static function passenger(User $user): array
     {
+        ExpiredRides::cancel($user);
         $rides = $user->ridesAsPassenger();
         $monthStart = now()->startOfMonth();
         $doneThisMonth = (clone $rides)->where('status', Ride::COMPLETED)->where('completed_at', '>=', $monthStart);

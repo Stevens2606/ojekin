@@ -23,6 +23,16 @@ return [
         'wait_minutes' => (int) env('OJEKIN_WAIT_MINUTES', 5),
     ],
 
+    /*
+    | Kedaluwarsa
+    | - Pesanan yang belum dapat driver setelah `search_minutes` dibatalkan otomatis tanpa biaya.
+    | - Driver yang posisinya tidak diperbarui selama `driver_location_minutes` dianggap tidak online.
+    */
+    'expire' => [
+        'search_minutes' => (int) env('OJEKIN_SEARCH_EXPIRE_MINUTES', 15),
+        'driver_location_minutes' => (int) env('OJEKIN_DRIVER_LOCATION_MINUTES', 5),
+    ],
+
     // Pembayaran: komisi aplikasi dari tarif perjalanan & batas isi saldo.
     'payment' => [
         'commission_percent' => (int) env('OJEKIN_COMMISSION_PERCENT', 10),

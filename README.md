@@ -83,7 +83,9 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 - Tetap gratis kalau **driver terlambat** lebih dari 5 menit dari perkiraan tibanya
 - Driver menekan **"Saya sudah sampai"** (harus ≤ 500 m dari titik jemput), penumpang langsung diberi tahu dan driver **menunggu 5 menit**
 - Kalau penumpang tak muncul setelah waktu tunggu habis, driver boleh membatalkan dengan alasan **"Penumpang tidak datang"**, tanpa sanksi untuk driver
-- Semua angka bisa diatur di `.env`: `OJEKIN_CANCEL_FREE_MINUTES`, `OJEKIN_CANCEL_FEE`, `OJEKIN_CANCEL_LATE_GRACE`, `OJEKIN_WAIT_MINUTES`
+- Pesanan yang **15 menit** belum dapat driver **dibatalkan otomatis** tanpa biaya (saldo OjekinPay kembali); driver yang posisinya **5 menit** tidak diperbarui dianggap tidak online
+- Semua angka bisa diatur di `.env`: `OJEKIN_CANCEL_FREE_MINUTES`, `OJEKIN_CANCEL_FEE`, `OJEKIN_CANCEL_LATE_GRACE`, `OJEKIN_WAIT_MINUTES`, `OJEKIN_SEARCH_EXPIRE_MINUTES`, `OJEKIN_DRIVER_LOCATION_MINUTES`
+- Di server, jalankan scheduler Laravel (cron `* * * * * php artisan schedule:run`); di laptop tidak wajib, karena pesanan juga diperiksa saat penumpang membuka aplikasi
 
 ### 🛡️ Panel admin (web)
 - **Dasbor**: pendapatan hari ini & bulan ini, pesanan hari ini, pesanan berjalan, driver online, grafik 14 hari, **peta langsung** driver & pesanan (diperbarui tiap 10 detik)
@@ -258,7 +260,7 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> searching: penumpang memesan
     searching --> accepted: driver menerima
-    searching --> cancelled: penumpang batal
+    searching --> cancelled: penumpang batal / 15 menit tanpa driver
     accepted --> cancelled: penumpang batal / penumpang tidak datang
     accepted --> picked_up: driver menjemput
     picked_up --> completed: driver menyelesaikan
@@ -360,7 +362,7 @@ erDiagram
         tinyint rating "1-5, nullable"
         string review "nullable, maks. 500"
         string status
-        string cancelled_by "passenger | driver | admin"
+        string cancelled_by "passenger | driver | admin | system"
         string cancel_reason
         int cancel_fee
         string payment_method "cash | wallet"
@@ -446,7 +448,8 @@ tests/Feature/                    # Ojekin, Route, Profile, Api, Pwa, Simulation
 - [x] PWA (web bisa di-*install* di HP)
 - [x] Aplikasi Android (Flutter) + API token
 - [x] Aturan pembatalan (alasan, biaya, driver tiba & penumpang tidak datang)
-- [ ] Batas pembatalan & pembatalan otomatis pesanan yang terlalu lama
+- [x] Pembatalan otomatis pesanan yang terlalu lama mencari driver
+- [ ] Batas jumlah pembatalan
 - [ ] Notifikasi push
 - [x] Panel admin tahap 1 (dasbor, verifikasi driver, kelola pengguna & pesanan)
 - [ ] Panel admin tahap 2 (laporan, ekspor Excel/CSV, pengaturan tarif)

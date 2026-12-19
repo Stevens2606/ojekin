@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
+import '../../config.dart';
 import '../../models/models.dart';
 import '../../services/location_service.dart';
 import '../../state/session.dart';
@@ -45,10 +46,12 @@ class _DriverBerandaState extends State<DriverBeranda> {
   double todayKm = 0;
   List<_RecentTrip> recent = [];
   List<Ride> incoming = [];
+  bool locationStale = false;
   int? acceptingId;
 
   Timer? _poll;
   StreamSubscription<LatLng>? _gps;
+  LatLng? _lastPos;
   DateTime _lastSent = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool get online => session.user?.isOnline ?? false;
@@ -57,7 +60,10 @@ class _DriverBerandaState extends State<DriverBeranda> {
   void initState() {
     super.initState();
     _load();
-    _poll = Timer.periodic(const Duration(seconds: 4), (_) => _pollFeed());
+    _poll = Timer.periodic(const Duration(seconds: 4), (_) {
+      _pollFeed();
+      _heartbeat();
+    });
   }
 
   @override
@@ -131,17 +137,27 @@ class _DriverBerandaState extends State<DriverBeranda> {
     try {
       final stream = await LocationService.stream();
       _gps = stream.listen((p) {
-        final now = DateTime.now();
-        if (now.difference(_lastSent).inSeconds < 10) return;
-        _lastSent = now;
-        session.api.post('/driver/lokasi', {'lat': p.latitude, 'lng': p.longitude}).catchError((_) => <String, dynamic>{});
+        _lastPos = p;
+        if (DateTime.now().difference(_lastSent).inSeconds >= 10) _sendPosition(p);
       });
     } catch (_) {
       // Tanpa GPS tetap pakai lokasi terakhir; untuk tes pakai Mode simulasi di peta kerja.
     }
   }
 
+  void _sendPosition(LatLng p) {
+    _lastSent = DateTime.now();
+    session.api.post('/driver/lokasi', {'lat': p.latitude, 'lng': p.longitude}).catchError((_) => <String, dynamic>{});
+  }
+
+  void _heartbeat() {
+    final p = _lastPos;
+    if (!online || p == null) return;
+    if (DateTime.now().difference(_lastSent) >= AppConfig.locationHeartbeat) _sendPosition(p);
+  }
+
   void _stopGps() {
+    _lastPos = null;
     _gps?.cancel();
     _gps = null;
   }
@@ -157,7 +173,10 @@ class _DriverBerandaState extends State<DriverBeranda> {
         setState(() => activeRide = Ride.fromJson(Map<String, dynamic>.from(res['active'])));
         return;
       }
-      setState(() => incoming = (res['nearby'] as List? ?? []).map((e) => Ride.fromJson(Map<String, dynamic>.from(e))).toList());
+      setState(() {
+        incoming = (res['nearby'] as List? ?? []).map((e) => Ride.fromJson(Map<String, dynamic>.from(e))).toList();
+        locationStale = res['location_stale'] == true;
+      });
     } catch (_) {
       // coba lagi
     }
@@ -320,7 +339,9 @@ class _DriverBerandaState extends State<DriverBeranda> {
               onAction: _openMap,
               child: !isOnline
                   ? const Text('Nyalakan status online untuk melihat pesanan masuk.', style: TextStyle(color: OjColors.muted))
-                  : incoming.isEmpty
+                  : incoming.isEmpty && locationStale
+                      ? const LocationStaleNotice()
+                      : incoming.isEmpty
                       ? const Row(children: [
                           SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5)),
                           SizedBox(width: 10),

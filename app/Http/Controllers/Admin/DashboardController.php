@@ -18,7 +18,7 @@ class DashboardController extends Controller
         $stats = [
             'passengers' => User::where('role', User::ROLE_PASSENGER)->count(),
             'drivers' => User::where('role', User::ROLE_DRIVER)->where('status', User::STATUS_ACTIVE)->count(),
-            'drivers_online' => User::where('role', User::ROLE_DRIVER)->where('is_online', true)->count(),
+            'drivers_online' => User::availableDrivers()->count(),
             'drivers_pending' => User::where('role', User::ROLE_DRIVER)->where('status', User::STATUS_PENDING)->count(),
             'rides_today' => Ride::where('created_at', '>=', $today)->count(),
             'rides_active' => Ride::active()->count(),
@@ -79,12 +79,12 @@ class DashboardController extends Controller
 
     private function liveData(): array
     {
-        $drivers = User::where('role', User::ROLE_DRIVER)
-            ->where('is_online', true)
+        $busy = Ride::whereIn('status', [Ride::ACCEPTED, Ride::PICKED_UP])->pluck('driver_id')->flip();
+
+        // Driver yang sedang mengantar tetap ditampilkan walau posisinya lama, supaya admin bisa menanganinya.
+        $drivers = User::where(fn ($q) => $q->availableDrivers()->orWhereIn('id', $busy->keys()))
             ->whereNotNull('lat')
             ->get(['id', 'name', 'vehicle_plate', 'lat', 'lng', 'location_updated_at']);
-
-        $busy = Ride::whereIn('status', [Ride::ACCEPTED, Ride::PICKED_UP])->pluck('driver_id')->flip();
 
         return [
             'drivers' => $drivers->map(fn (User $d) => [

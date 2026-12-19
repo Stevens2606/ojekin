@@ -378,9 +378,14 @@ class _PassengerHomeState extends State<PassengerHome> {
   Widget? _cancelNotice(Ride r) {
     if (r.status != 'cancelled') return null;
     final fee = r.cancelFee > 0 ? ' ${_feeText(r, r.cancelFee)}' : (r.paidByWallet ? ' Saldo OjekinPay sudah dikembalikan.' : '');
-    if (r.cancelledBy == 'driver' || r.cancelledBy == 'admin') {
-      final who = r.cancelledBy == 'admin' ? 'admin' : 'driver';
-      return _notice('Pesanan dibatalkan oleh $who${r.cancelReason != null ? ': ${r.cancelReason}' : ''}.$fee');
+    final who = switch (r.cancelledBy) {
+      'driver' => 'oleh driver',
+      'admin' => 'oleh admin',
+      'system' => 'otomatis',
+      _ => null,
+    };
+    if (who != null) {
+      return _notice('Pesanan dibatalkan $who${r.cancelReason != null ? ': ${r.cancelReason}' : ''}.$fee');
     }
     return fee.isEmpty ? null : _notice(fee.trim());
   }
@@ -451,7 +456,11 @@ class _PassengerHomeState extends State<PassengerHome> {
       'accepted' => 'Driver ditemukan! 🏍️ ${r.driver?.name ?? ''} sedang menuju lokasimu.',
       'picked_up' => 'Selamat jalan! Kamu sedang diantar ke tujuan.',
       'completed' => 'Sudah sampai. Terima kasih sudah naik Ojekin! 🎉',
-      'cancelled' => r.cancelledBy == 'driver' ? 'Driver membatalkan pesanan: ${r.cancelReason ?? ''}' : 'Pesanan dibatalkan.',
+      'cancelled' => switch (r.cancelledBy) {
+          'driver' => 'Driver membatalkan pesanan: ${r.cancelReason ?? ''}',
+          'system' => 'Pesanan dibatalkan otomatis. ${r.cancelReason ?? ''}',
+          _ => 'Pesanan dibatalkan.',
+        },
       _ => null,
     };
     if (msg != null) toast(context, msg);

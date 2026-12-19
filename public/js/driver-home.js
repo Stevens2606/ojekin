@@ -5,7 +5,9 @@
     const $ = (id) => document.getElementById(id);
     let online = cfg.online;
     let gpsWatch = null;
+    const HEARTBEAT_MS = 60000; // kirim ulang walau diam, supaya tetap dianggap online
     let lastSent = 0;
+    let lastPos = null;
     let busy = false;
 
     function setOnlineUi() {
@@ -42,13 +44,21 @@
         gpsWatch = navigator.geolocation.watchPosition((p) => {
             const now = Date.now();
             const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
-            if (now - lastSent < 10000 || isEmulatorPos(pos)) return;
-            lastSent = now;
-            api(cfg.urls.location, 'POST', pos).catch(() => {});
+            if (isEmulatorPos(pos)) return;
+            lastPos = pos;
+            if (now - lastSent >= 10000) sendPos();
         }, () => { /* tanpa GPS tetap pakai lokasi terakhir; untuk tes pakai Mode simulasi di peta kerja */ },
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
     }
+    function sendPos() {
+        lastSent = Date.now();
+        api(cfg.urls.location, 'POST', lastPos).catch(() => {});
+    }
+    setInterval(() => {
+        if (online && lastPos && Date.now() - lastSent >= HEARTBEAT_MS) sendPos();
+    }, 5000);
     function stopGps() {
+        lastPos = null;
         if (gpsWatch !== null) navigator.geolocation.clearWatch(gpsWatch);
         gpsWatch = null;
     }
@@ -72,11 +82,13 @@
         return li;
     }
 
-    function render(list) {
+    function render(list, locationStale = false) {
         const ul = $('incoming-list');
         if (!ul) return;
         $('incoming-empty').hidden = list.length > 0;
-        $('incoming-empty').textContent = 'Menunggu pesanan dalam radius 10 km…';
+        $('incoming-empty').textContent = locationStale
+            ? 'Posisimu belum diketahui atau sudah lama. Nyalakan GPS, atau pakai Mode simulasi di peta kerja.'
+            : 'Menunggu pesanan dalam radius 10 km…';
         const km = (n) => `${String(n).replace('.', ',')} km`;
         syncList(ul, list, {
             create: createIncoming,
@@ -112,7 +124,7 @@
             const res = await api(cfg.urls.feed);
             if (!online || busy) return; // sudah offline / sedang menerima pesanan
             if (res.active) { window.location.href = cfg.urls.map; return; }
-            render(res.nearby || []);
+            render(res.nearby || [], res.location_stale);
         } catch (e) { /* coba lagi */ }
     });
 

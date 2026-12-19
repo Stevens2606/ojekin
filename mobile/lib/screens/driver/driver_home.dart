@@ -44,6 +44,7 @@ class _DriverHomeState extends State<DriverHome> {
 
   Ride? activeRide;
   List<Ride> nearby = [];
+  bool locationStale = false;
   List<LatLng> mainRoute = [];
   Eta? eta;
   int? acceptingId;
@@ -73,7 +74,10 @@ class _DriverHomeState extends State<DriverHome> {
   @override
   void initState() {
     super.initState();
-    _poll = Timer.periodic(AppConfig.pollInterval, (_) => _loadFeed());
+    _poll = Timer.periodic(AppConfig.pollInterval, (_) {
+      _loadFeed();
+      _heartbeat();
+    });
     _loadFeed(fit: true);
     if (online) _startGps();
   }
@@ -126,6 +130,11 @@ class _DriverHomeState extends State<DriverHome> {
     }
   }
 
+  void _heartbeat() {
+    if (!live || !(online || activeRide != null)) return;
+    if (DateTime.now().difference(_lastSent) >= AppConfig.locationHeartbeat) _moveTo(pos, force: true);
+  }
+
   /// Pastikan server tahu posisi terbaru sebelum aksi yang dicek jaraknya.
   Future<void> _syncPosition() async {
     if (live) await _moveTo(pos, force: true);
@@ -174,7 +183,10 @@ class _DriverHomeState extends State<DriverHome> {
       final act = res['active'] is Map ? Ride.fromJson(Map<String, dynamic>.from(res['active'])) : null;
       final list = (res['nearby'] as List? ?? []).map((e) => Ride.fromJson(Map<String, dynamic>.from(e))).toList();
       _setActive(act, fit: fit);
-      setState(() => nearby = list);
+      setState(() {
+        nearby = list;
+        locationStale = res['location_stale'] == true;
+      });
     } catch (_) {
       // koneksi putus sebentar
     }
@@ -563,6 +575,7 @@ class _DriverHomeState extends State<DriverHome> {
             textAlign: TextAlign.center, style: TextStyle(color: OjColors.muted)),
       );
     }
+    if (nearby.isEmpty && locationStale) return const LocationStaleNotice();
     if (nearby.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),

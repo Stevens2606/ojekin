@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ride;
 use App\Services\CancellationPolicy;
+use App\Services\ExpiredRides;
 use App\Services\FareCalculator;
 use App\Services\HomeSummary;
 use App\Services\Payment\RidePayment;
@@ -26,6 +27,7 @@ class PassengerController extends Controller
     /** Peta pemesanan. Bisa diisi tujuan otomatis: ?tujuan_lat=&tujuan_lng=&tujuan= */
     public function book(Request $request)
     {
+        ExpiredRides::cancel($request->user());
         $ride = $request->user()->ridesAsPassenger()->active()->with('driver')->latest()->first();
 
         $prefill = null;
@@ -91,6 +93,7 @@ class PassengerController extends Controller
         }
 
         $user = $request->user();
+        ExpiredRides::cancel($user);
 
         $ride = DB::transaction(function () use ($user, $c, $extra, $quote, $method) {
             // Satu penumpang hanya boleh punya satu pesanan aktif.
@@ -136,6 +139,7 @@ class PassengerController extends Controller
     public function current(Request $request)
     {
         $user = $request->user();
+        ExpiredRides::cancel($user);
         $ride = $user->ridesAsPassenger()->active()->with('driver', 'passenger')->latest()->first();
 
         // Kalau tidak ada yang aktif, kirim pesanan terakhir yang baru saja selesai/batal

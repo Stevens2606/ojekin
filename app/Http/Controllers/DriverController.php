@@ -96,12 +96,13 @@ class DriverController extends Controller
         $active = $this->activeRide($driver);
 
         if ($active) {
-            return response()->json(['active' => $active->toClientArray(), 'nearby' => []]);
+            return response()->json(['active' => $active->toClientArray(), 'nearby' => [], 'location_stale' => false]);
         }
 
         return response()->json([
             'active' => null,
-            'nearby' => $driver->is_online ? $this->nearbyRides($driver) : [],
+            'nearby' => $driver->is_online && $driver->hasFreshLocation() ? $this->nearbyRides($driver) : [],
+            'location_stale' => ! $driver->hasFreshLocation(),
         ]);
     }
 
@@ -123,6 +124,9 @@ class DriverController extends Controller
         if ($this->activeRide($driver)) {
             return response()->json(['message' => 'Selesaikan pesanan yang berjalan dulu.'], 409);
         }
+        if ($driver->lat !== null && ! $driver->hasFreshLocation()) {
+            return response()->json(['message' => 'Posisimu sudah lama tidak diperbarui. Nyalakan GPS dulu.'], 422);
+        }
         if ($ride->status === Ride::SEARCHING
             && $tooFar = $this->tooFarFrom($driver, $ride->pickup_lat, $ride->pickup_lng, self::NEARBY_RADIUS_KM, 'titik jemput')) {
             return $tooFar;
@@ -134,8 +138,7 @@ class DriverController extends Controller
                 return false;
             }
 
-            return Ride::whereKey($ride->id)
-                ->where('status', Ride::SEARCHING)
+            return Ride::whereKey($ride->id)->open()
                 ->whereNull('driver_id')
                 ->update([
                     'driver_id' => $driver->id,
@@ -321,7 +324,7 @@ class DriverController extends Controller
         abort_unless(config('ojekin.simulation'), 404);
 
         $driver = $request->user();
-        $rides = Ride::where('status', Ride::SEARCHING)->latest()->limit(100)->get();
+        $rides = Ride::open()->latest()->limit(100)->get();
         if ($rides->isEmpty()) {
             return response()->json(['ride' => null]);
         }
@@ -348,7 +351,7 @@ class DriverController extends Controller
     /** Pesanan 'searching' dalam radius, diurutkan dari yang paling dekat. */
     private function nearbyRides(User $driver): array
     {
-        $query = Ride::where('status', Ride::SEARCHING)->with('passenger')->latest();
+        $query = Ride::open()->with('passenger')->latest();
 
         if ($driver->lat !== null && $driver->lng !== null) {
             // Saring kasar pakai kotak (bounding box) di database, lalu hitung pasti pakai Haversine.

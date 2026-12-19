@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Ride;
 use App\Models\User;
-use App\Services\AdminRideCancellation;
+use App\Services\RideCancellation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -91,7 +91,7 @@ class UserController extends Controller
                 in_array($data['action'], ['reject', 'suspend']) ? trim($data['reason']) : null,
             );
 
-            return $user->isSuspended() ? AdminRideCancellation::cancelForSuspended($user) : 0;
+            return $user->isSuspended() ? RideCancellation::cancelForSuspended($user) : 0;
         });
 
         $message = match ($data['action']) {

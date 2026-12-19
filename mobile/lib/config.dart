@@ -16,6 +16,9 @@ class AppConfig {
   /// Driver mengirim lokasi paling sering tiap 5 detik.
   static const Duration locationInterval = Duration(seconds: 5);
 
+  /// Posisi dikirim ulang walau driver diam, supaya server tahu ia masih online.
+  static const Duration locationHeartbeat = Duration(seconds: 60);
+
   /// Header wajib untuk server peta OpenStreetMap / Nominatim.
   static const String userAgent = 'OjekinMobile/1.0 (proyek kuliah)';
 }

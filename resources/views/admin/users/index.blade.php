@@ -54,7 +54,7 @@
                         <td>{{ $u->phone ?? '-' }}</td>
                         <td>
                             @include('admin.partials.user-status', ['user' => $u])
-                            @if ($u->isDriver() && $u->is_online) <br><small class="online-dot">online</small> @endif
+                            @if ($u->isDriver() && $u->is_online && $u->hasFreshLocation()) <br><small class="online-dot">online</small> @endif
                         </td>
                         <td><small>{{ $u->created_at?->translatedFormat('d M Y') }}</small></td>
                         <td class="actions">

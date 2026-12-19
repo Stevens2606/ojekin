@@ -33,6 +33,16 @@ class UserFactory extends Factory
         ];
     }
 
+    /** Posisi yang diisi di tes dianggap baru saja dikirim, kecuali waktunya ditentukan. */
+    public function configure(): static
+    {
+        return $this->afterMaking(function (User $user) {
+            if ($user->lat !== null && $user->location_updated_at === null) {
+                $user->location_updated_at = now();
+            }
+        });
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

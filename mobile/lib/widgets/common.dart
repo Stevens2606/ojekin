@@ -253,3 +253,15 @@ class PayTag extends StatelessWidget {
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: wallet ? const Color(0xFF2F5FBF) : const Color(0xFF8A5B00))),
       );
 }
+
+/// Server belum punya posisi terbaru driver, jadi pesanan belum bisa ditampilkan.
+class LocationStaleNotice extends StatelessWidget {
+  const LocationStaleNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Text('Posisimu belum diketahui atau sudah lama. Nyalakan GPS, atau pakai Mode simulasi di peta kerja.',
+            textAlign: TextAlign.center, style: TextStyle(color: OjColors.muted)),
+      );
+}

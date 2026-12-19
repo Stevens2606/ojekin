@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -101,6 +102,24 @@ class User extends Authenticatable
     public function isDriver(): bool
     {
         return $this->role === self::ROLE_DRIVER;
+    }
+
+    /** Posisi driver masih baru, jadi jaraknya bisa dipercaya. */
+    public function hasFreshLocation(): bool
+    {
+        return $this->location_updated_at !== null && $this->location_updated_at->gt(self::locationCutoff());
+    }
+
+    /** Driver online yang posisinya masih baru. */
+    public function scopeAvailableDrivers(Builder $query): Builder
+    {
+        return $query->where('role', self::ROLE_DRIVER)->where('is_online', true)
+            ->where('location_updated_at', '>', self::locationCutoff());
+    }
+
+    private static function locationCutoff(): \Illuminate\Support\Carbon
+    {
+        return now()->subMinutes(config('ojekin.expire.driver_location_minutes'));
     }
 
     public function isPassenger(): bool

@@ -7,22 +7,23 @@ use App\Models\User;
 use App\Services\Payment\RidePayment;
 use Illuminate\Support\Facades\DB;
 
-/** Pembatalan pesanan oleh admin: tanpa biaya, saldo OjekinPay dikembalikan. */
-class AdminRideCancellation
+/** Pembatalan pesanan oleh admin atau sistem: tanpa biaya, saldo OjekinPay dikembalikan. */
+class RideCancellation
 {
     /**
      * Mengembalikan false kalau status pesanan sudah di luar $statuses (mis. sudah selesai / dibatalkan).
      *
      * @param  list<string>  $statuses
+     * @param  string  $by  'admin' atau 'system'
      */
-    public static function cancel(Ride $ride, string $reason, array $statuses = Ride::ACTIVE_STATUSES): bool
+    public static function cancel(Ride $ride, string $reason, array $statuses = Ride::ACTIVE_STATUSES, string $by = 'admin'): bool
     {
-        return DB::transaction(function () use ($ride, $reason, $statuses) {
+        return DB::transaction(function () use ($ride, $reason, $statuses, $by) {
             $updated = Ride::whereKey($ride->id)
                 ->whereIn('status', $statuses)
                 ->update([
                     'status' => Ride::CANCELLED,
-                    'cancelled_by' => 'admin',
+                    'cancelled_by' => $by,
                     'cancel_reason' => $reason,
                     'cancelled_at' => now(),
                     'updated_at' => now(),

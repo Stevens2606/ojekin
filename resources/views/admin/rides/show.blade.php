@@ -15,7 +15,7 @@
     ];
     if ($ride->status === 'cancelled') {
         $steps[] = ['Dibatalkan', $ride->cancelled_at ?? $ride->updated_at,
-            (['admin' => 'Oleh admin', 'driver' => 'Oleh driver'][$ride->cancelled_by] ?? 'Oleh penumpang').($ride->cancel_reason ? ': '.$ride->cancel_reason : '')
+            (['admin' => 'Oleh admin', 'driver' => 'Oleh driver', 'system' => 'Otomatis'][$ride->cancelled_by] ?? 'Oleh penumpang').($ride->cancel_reason ? ': '.$ride->cancel_reason : '')
             .($ride->cancel_fee ? ' · biaya Rp '.number_format($ride->cancel_fee, 0, ',', '.') : '')];
     }
     $minutes = $ride->completed_at && $ride->picked_up_at ? $ride->picked_up_at->diffInMinutes($ride->completed_at) : null;

@@ -1,11 +1,22 @@
 <?php
 
+use App\Services\ExpiredRides;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+/*
+ * Batalkan pesanan yang terlalu lama mencari driver (tiap menit lewat scheduler).
+ * Di server: cron "* * * * * php artisan schedule:run". Di laptop: php artisan schedule:work
+ */
+Artisan::command('ojekin:batalkan-kedaluwarsa', function () {
+    $this->info(ExpiredRides::cancel().' pesanan kedaluwarsa dibatalkan.');
+})->purpose('Batalkan pesanan yang terlalu lama mencari driver');
+Schedule::command('ojekin:batalkan-kedaluwarsa')->everyMinute()->withoutOverlapping();
 
 /*
  * Cek apakah server bisa mengambil rute jalan dari OSRM.
