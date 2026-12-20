@@ -13,6 +13,8 @@ Penumpang memilih titik jemput & tujuan di peta, melihat estimasi harga, memesan
 ![Leaflet](https://img.shields.io/badge/Leaflet-OpenStreetMap-199900?logo=leaflet&logoColor=white)
 ![Tests](https://img.shields.io/badge/tes-151%20lulus-0b8a4a)
 
+![Demo penumpang: memilih rute, memesan ojek, memantau driver, lalu memberi rating](docs/demo-penumpang.gif)
+
 </div>
 
 > Proyek portofolio. Tidak berafiliasi dengan perusahaan ride-hailing mana pun.
