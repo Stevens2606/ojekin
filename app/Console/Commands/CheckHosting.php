@@ -13,7 +13,8 @@ class CheckHosting extends Command
     /** Diisi scheduler tiap menit (lihat routes/console.php). */
     public const HEARTBEAT = 'ojekin-scheduler';
 
-    private const HEARTBEAT_MAX_SECONDS = 180;
+    /** Kelonggaran di atas jarak cron (OJEKIN_CRON_MINUTES) sebelum scheduler dianggap mati. */
+    private const HEARTBEAT_GRACE_SECONDS = 120;
 
     protected $signature = 'ojekin:cek-hosting';
 
@@ -59,10 +60,12 @@ class CheckHosting extends Command
     private function recommended(): array
     {
         $lastRun = Cache::get(self::HEARTBEAT);
+        $maxGap = config('ojekin.cron_minutes') * 60 + self::HEARTBEAT_GRACE_SECONDS;
 
         return [
-            'scheduler belum berjalan dalam 3 menit terakhir, cek cron-nya.' => $lastRun !== null
-                && now()->timestamp - $lastRun <= self::HEARTBEAT_MAX_SECONDS,
+            'scheduler belum berjalan dalam '.intdiv($maxGap, 60).' menit terakhir, cek cron-nya (dan OJEKIN_CRON_MINUTES).' => $lastRun !== null
+                && now()->timestamp - $lastRun <= $maxGap,
+            'OJEKIN_SETUP_TOKEN masih terisi: kosongkan setelah pemasangan selesai, lalu jalankan optimize.' => blank(config('ojekin.setup_token')),
             'MAIL_MAILER=log, jadi email lupa password tidak terkirim.' => config('mail.default') !== 'log',
             'TRUSTED_PROXIES=* hanya aman kalau server tidak bisa diakses tanpa proxy.' => config('trustedproxy.proxies') !== '*',
             'Midtrans memakai mode production: pembayaran memakai uang sungguhan.' => ! Midtrans::production(),

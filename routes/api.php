@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\CronController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\PassengerController;
 use App\Http\Controllers\PasswordResetController;
@@ -23,6 +24,9 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RouteController;
 use App\Http\Controllers\WalletController;
 use Illuminate\Support\Facades\Route;
+
+// Cron lewat URL untuk hosting tanpa SSH (Plesk: Scheduled Tasks > Fetch a URL). Tanpa sesi, 404 tanpa token.
+Route::get('/cron/{token}', CronController::class)->middleware('throttle:10,1,cron')->name('api.cron');
 
 Route::prefix('v1')->name('api.')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');

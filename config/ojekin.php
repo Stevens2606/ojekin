@@ -44,6 +44,16 @@ return [
         'offer_seconds' => (int) env('OJEKIN_OFFER_SECONDS', 15),
     ],
 
+    /*
+    | Hosting tanpa SSH (docs/HOSTING.md). Token kosong = halamannya 404; minimal 32 karakter.
+    | - cron_token  : /api/cron/{token}, dipanggil "Fetch a URL" di Scheduled Tasks Plesk.
+    | - setup_token : /pasang/{token}, untuk migrasi & akun tanpa terminal. Kosongkan setelah selesai.
+    | - cron_minutes: jarak cron yang diatur di panel, dipakai ojekin:cek-hosting.
+    */
+    'cron_token' => env('OJEKIN_CRON_TOKEN'),
+    'setup_token' => env('OJEKIN_SETUP_TOKEN'),
+    'cron_minutes' => max(1, (int) env('OJEKIN_CRON_MINUTES', 1)),
+
     // Pembayaran: komisi aplikasi dari tarif perjalanan & batas isi saldo.
     'payment' => [
         'commission_percent' => (int) env('OJEKIN_COMMISSION_PERCENT', 10),

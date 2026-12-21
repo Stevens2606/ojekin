@@ -212,7 +212,7 @@ Bawaannya `MAIL_MAILER=log`: email **tidak dikirim**, hanya ditulis ke `storage/
 Untuk mengirim sungguhan, isi `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, dan `MAIL_FROM_ADDRESS` di `.env`, pastikan `APP_URL` alamat yang bisa dibuka pengguna, lalu jalankan `php artisan config:clear`.
 
 ### 🌍 Memasang di server publik
-Lihat **[docs/HOSTING.md](docs/HOSTING.md)** (pilihan hosting, langkah, dan pengaman). Periksa pengaturannya dengan `php artisan ojekin:cek-hosting`.
+Lihat **[docs/HOSTING.md](docs/HOSTING.md)** (pilihan hosting, langkah, dan pengaman). Periksa pengaturannya dengan `php artisan ojekin:cek-hosting` (di hosting tanpa SSH seperti HelioHost: tombol "Cek kesiapan hosting" di halaman pemasangan).
 
 ### Pakai MySQL
 Ubah `.env`:

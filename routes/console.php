@@ -6,6 +6,7 @@ use App\Services\RideDispatcher;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -13,21 +14,28 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 /*
- * Batalkan pesanan yang terlalu lama mencari driver (tiap menit lewat scheduler).
- * Di server: cron "* * * * * php artisan schedule:run". Di laptop: php artisan schedule:work
+ * Semua tugas terjadwal memakai Schedule::call, jadi berjalan di proses yang sama. Schedule::command
+ * membuka proses baru (proc_open), yang dimatikan di hosting seperti HelioHost.
+ * Di server: cron "php artisan schedule:run", atau buka /api/cron/{OJEKIN_CRON_TOKEN} (docs/HOSTING.md).
+ * Di laptop: php artisan schedule:work
  */
 Artisan::command('ojekin:batalkan-kedaluwarsa', function () {
     $this->info(ExpiredRides::cancel().' pesanan kedaluwarsa dibatalkan.');
 })->purpose('Batalkan pesanan yang terlalu lama mencari driver');
-Schedule::command('ojekin:batalkan-kedaluwarsa')->everyMinute()->withoutOverlapping();
+
+// Pesanan yang terlalu lama mencari driver. Juga dibatalkan saat penumpangnya membuka aplikasi.
+// Kunci pendek: kalau permintaan cron terhenti di tengah jalan, kuncinya tidak tertahan sampai 24 jam.
+Schedule::call(fn () => ExpiredRides::cancel())->name('ojekin-kedaluwarsa')->everyMinute()->withoutOverlapping(2);
 
 // Pindahkan tawaran yang tidak diterima ke driver berikutnya. Saat ada yang membuka aplikasi, giliran sudah
-// dimajukan tiap kali data diambil; ini hanya cadangan, jadi cukup tiap menit (hosting gratis melarang proses 24 jam).
+// dimajukan tiap kali data diambil; ini hanya cadangan (hosting gratis melarang proses 24 jam).
 Schedule::call(fn () => RideDispatcher::advanceAll())->name('ojekin-penawaran')->everyMinute()->withoutOverlapping(1);
 
 // Tanda bahwa cron berjalan, dibaca ojekin:cek-hosting.
 Schedule::call(fn () => Cache::put(CheckHosting::HEARTBEAT, now()->timestamp, now()->addDay()))->name('ojekin-detak')->everyMinute();
-Schedule::command('auth:clear-resets')->daily();
+
+// Sama dengan auth:clear-resets. Jam 00:00 ikut terpanggil selama jarak cron membagi habis 60 menit.
+Schedule::call(fn () => Password::broker()->getRepository()->deleteExpired())->name('ojekin-hapus-token-reset')->daily();
 
 /*
  * Cek apakah server bisa mengambil rute jalan dari OSRM.
@@ -48,7 +56,7 @@ Artisan::command('ojekin:cek-rute', function () {
     try {
         $res = \Illuminate\Support\Facades\Http::timeout((int) config('services.osrm.timeout', 5))
             ->acceptJson()->get($url, ['overview' => 'false']);
-    } catch (\Throwable $e) {
+    } catch (Throwable $e) {
         $msg = $e->getMessage();
         $this->error('GAGAL: '.$msg);
 
