@@ -31,6 +31,45 @@ Keduanya memakai **server dan database yang sama**, jadi penumpang bisa memesan 
 
 ---
 
+## 📸 Screenshot
+
+### Sebelum login
+| Masuk | Daftar | Lupa password |
+|---|---|---|
+| ![Masuk](docs/screenshots/01-login.png) | ![Daftar](docs/screenshots/17-daftar.png) | ![Lupa password](docs/screenshots/18-lupa-password.png) |
+
+### Penumpang
+| Beranda | Pilih rute | Mencari driver |
+|---|---|---|
+| ![Beranda](docs/screenshots/02-penumpang-beranda.png) | ![Pilih rute](docs/screenshots/03-penumpang-pilih-rute.png) | ![Mencari driver](docs/screenshots/04-penumpang-mencari-driver.png) |
+
+| Driver tiba | Chat | Rating |
+|---|---|---|
+| ![Driver tiba](docs/screenshots/05-penumpang-driver-tiba.png) | ![Chat](docs/screenshots/06-chat.png) | ![Rating](docs/screenshots/07-rating.png) |
+
+| Saldo OjekinPay | Riwayat |
+|---|---|
+| ![Saldo](docs/screenshots/08-saldo-ojekinpay.png) | ![Riwayat](docs/screenshots/09-riwayat.png) |
+
+### Driver
+| Beranda | Pesanan masuk | Mengantar |
+|---|---|---|
+| ![Beranda driver](docs/screenshots/10-driver-beranda.png) | ![Pesanan masuk](docs/screenshots/11-driver-pesanan-masuk.png) | ![Mengantar](docs/screenshots/12-driver-mengantar.png) |
+
+### Admin
+| Dasbor | Pengguna |
+|---|---|
+| ![Dasbor](docs/screenshots/13-admin-dasbor.png) | ![Pengguna](docs/screenshots/14-admin-pengguna.png) |
+
+| Daftar pesanan | Detail pesanan |
+|---|---|
+| ![Daftar pesanan](docs/screenshots/20-admin-daftar-pesanan.png) | ![Detail pesanan](docs/screenshots/19-admin-detail-pesanan.png) |
+
+### Aplikasi Android (Flutter)
+| Pesan ojek | Beranda driver |
+|---|---|
+| <img src="docs/screenshots/15-android-pesan.png" width="260"> | <img src="docs/screenshots/16-android-driver.png" width="260"> |
+
 ## ✨ Fitur
 
 ### 🧍 Penumpang
